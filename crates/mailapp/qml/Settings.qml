@@ -533,6 +533,7 @@ AppDialog {
             keyNavigationEnabled: true
             Accessible.role: Accessible.PageTabList
             Accessible.name: qsTr("Settings sections")
+            ScrollWheel {}
             model: ListModel {
                 ListElement {
                     icon: "Aa"
@@ -638,6 +639,9 @@ AppDialog {
             // Interface.
             ScrollView {
                 id: interfaceScroll
+                ScrollWheel {
+                    flickable: interfaceScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -686,6 +690,9 @@ AppDialog {
             // Mailbox view.
             ScrollView {
                 id: mailboxScroll
+                ScrollWheel {
+                    flickable: mailboxScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -759,6 +766,9 @@ AppDialog {
             // Reading mail.
             ScrollView {
                 id: readingScroll
+                ScrollWheel {
+                    flickable: readingScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -816,6 +826,9 @@ AppDialog {
             // Composing mail.
             ScrollView {
                 id: composingScroll
+                ScrollWheel {
+                    flickable: composingScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -926,6 +939,9 @@ AppDialog {
             // Accounts & sync.
             ScrollView {
                 id: accountsScroll
+                ScrollWheel {
+                    flickable: accountsScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -1082,6 +1098,9 @@ AppDialog {
             // one is local-only and never touches the mail server.
             ScrollView {
                 id: maintenanceScroll
+                ScrollWheel {
+                    flickable: maintenanceScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -1184,6 +1203,9 @@ AppDialog {
             // About: version + licence + per-account server capabilities.
             ScrollView {
                 id: aboutScroll
+                ScrollWheel {
+                    flickable: aboutScroll.contentItem as Flickable
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

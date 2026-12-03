@@ -109,6 +109,7 @@ AppDialog {
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
             }
+            ScrollWheel {}
 
             Component.onCompleted: root.refreshShown()
 

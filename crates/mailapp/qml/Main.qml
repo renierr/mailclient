@@ -60,8 +60,18 @@ ApplicationWindow {
     property string currentFolder: ""
     property int currentUid: -1
     property string statusText: qsTr("Starting…")
+    property bool statusError: false
     property bool busy: backend.busy
     property bool readerFullscreen: false
+
+    onStatusTextChanged: root.statusError = false
+
+    function showError(title, detail) {
+        var text = detail || qsTr("An error occurred");
+        root.statusText = text;
+        root.statusError = true;
+        errorDialog.show(title, text);
+    }
 
     // --- responsive panes -------------------------------------------------
     // Wide shows all three panes; medium pairs the sidebar with the list or
@@ -1101,8 +1111,8 @@ ApplicationWindow {
                     composer.markClean();
                 }
                 root.statusText = qsTr("Sent");
-            } else if (kind === "Sync" && status !== "") {
-                // Per-folder progress from the sync job ("Syncing 3/15: …").
+            } else if ((kind === "Sync" || kind === "Export") && status !== "") {
+                // Per-folder progress ("Syncing 3/15: …") or export download.
                 root.statusText = status;
             }
         }
@@ -1124,6 +1134,7 @@ ApplicationWindow {
         }
 
         function onJob_finished(kind, status, outcome) {
+            var failed = outcome === "error";
             // A due-timer flush that sent nothing changed no feed either.
             var quietFlush = kind === "Scheduled send" && outcome !== "sent";
             if (jobConnections.readOnlyKinds.indexOf(kind) < 0 && !quietFlush) {
@@ -1169,13 +1180,17 @@ ApplicationWindow {
                         composer.open();
                     }
                 }
-                if (status !== "")
+                if (status !== "") {
                     root.statusText = status;
+                    root.statusError = failed;
+                }
                 return;
             }
             if (kind === "Scheduled send") {
-                if (status !== "")
+                if (status !== "") {
                     root.statusText = status;
+                    root.statusError = failed;
+                }
                 return;
             }
             if (kind === "Save draft") {
@@ -1183,18 +1198,33 @@ ApplicationWindow {
                 // exactly what was saved. A partial save already appended the
                 // replacement, so reopening and retrying would duplicate it.
                 composer.saving = false;
-                if (status === "" || status.indexOf("draft saved, but") === 0) {
+                if (!failed && (status === "" || status.indexOf("draft saved, but") === 0)) {
                     composer.markClean();
                     composer.close();
                     root.statusText = status === "" ? qsTr("Draft saved") : status;
                 } else {
                     root.statusText = status;
+                    root.statusError = true;
                 }
                 return;
             }
             if (kind === "Open") {
-                if (status.indexOf("file://") === 0)
+                if (!failed && status.indexOf("file://") === 0)
                     Qt.openUrlExternally(status);
+                else
+                    root.showError(qsTr("Could not open attachment"), status || qsTr("Open failed"));
+                return;
+            }
+            if (kind === "Export") {
+                if (failed)
+                    root.showError(qsTr("Could not save .eml"), status || qsTr("Export failed"));
+                else
+                    root.statusText = status;
+                return;
+            }
+            if (kind === "Save") {
+                if (failed)
+                    root.showError(qsTr("Could not save attachment"), status || qsTr("Save failed"));
                 else
                     root.statusText = status;
                 return;
@@ -1207,22 +1237,27 @@ ApplicationWindow {
                     composer.openAnswerDraft(fwd);
                 } catch (e) {
                     root.statusText = status === "" ? qsTr("This message is no longer available") : status;
+                    root.statusError = true;
                 }
                 return;
             }
             if (kind === "Open draft") {
                 try {
                     var draft = JSON.parse(status);
-                    if (draft.draft_uid === undefined)
+                    if (draft.draft_uid === undefined) {
                         root.statusText = qsTr("Draft is no longer available");
-                    else
+                        root.statusError = true;
+                    } else {
                         composer.openForDraft(draft);
+                    }
                 } catch (e) {
                     root.statusText = status === "" ? qsTr("Draft is no longer available") : status;
+                    root.statusError = true;
                 }
                 return;
             }
             root.statusText = status;
+            root.statusError = failed;
         }
     }
 
@@ -1726,6 +1761,7 @@ ApplicationWindow {
             onLoadOlderRequested: root.loadOlder()
             onSortRequested: (field, descending) => root.changeSort(field, descending)
             onStatusMessage: text => root.statusText = text
+            onErrorMessage: (title, detail) => root.showError(title, detail)
         }
 
         OutboxPane {
@@ -1781,6 +1817,7 @@ ApplicationWindow {
             onPurgeRequested: root.confirmPurge(root.currentUid)
             onFullscreenRequested: root.toggleReaderFullscreen()
             onStatusMessage: text => root.statusText = text
+            onErrorMessage: (title, detail) => root.showError(title, detail)
         }
     }
 
@@ -1843,8 +1880,8 @@ ApplicationWindow {
                 id: statusTextEdit
                 Layout.fillWidth: true
                 text: root.statusText
-                color: (root.statusText.toLowerCase().indexOf("error") >= 0 || root.statusText.toLowerCase().indexOf(
-                            "failed") >= 0) ? Theme.danger : Theme.textMuted
+                color: (root.statusError || root.statusText.toLowerCase().indexOf("error") >= 0
+                        || root.statusText.toLowerCase().indexOf("failed") >= 0) ? Theme.danger : Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 readOnly: true
                 selectByMouse: true
@@ -2250,6 +2287,118 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: errorDialog
+        property string detailText: ""
+
+        function show(titleText, detail) {
+            errorDialog.title = titleText;
+            errorDialog.detailText = detail;
+            errorCopiedFeedback.stop();
+            errorDialog.open();
+        }
+
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(460, root.width - 16)
+        padding: Theme.lg
+
+        background: Rectangle {
+            color: Theme.bg
+            radius: Theme.radiusLg
+            border.width: 1
+            border.color: Theme.danger
+        }
+
+        header: RowLayout {
+            spacing: Theme.sm
+            Label {
+                Layout.leftMargin: Theme.lg
+                Layout.topMargin: Theme.lg
+                text: Icons.error
+                font.family: Icons.fontFamily
+                font.pixelSize: Theme.fontTitle
+                color: Theme.danger
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.topMargin: Theme.lg
+                Layout.rightMargin: Theme.lg
+                text: errorDialog.title
+                color: Theme.danger
+                font.pixelSize: Theme.fontMedium
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+        }
+
+        footer: RowLayout {
+            spacing: Theme.sm
+            Label {
+                Layout.leftMargin: Theme.lg
+                visible: errorCopiedFeedback.running
+                text: qsTr("✓ Copied")
+                color: Theme.accent
+                font.pixelSize: Theme.fontSmall
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            AppButton {
+                Layout.bottomMargin: Theme.md
+                Layout.topMargin: Theme.sm
+                text: qsTr("Copy")
+                onClicked: {
+                    root.copyToClipboard(errorDialog.detailText);
+                    errorCopiedFeedback.start();
+                }
+            }
+            AppButton {
+                Layout.rightMargin: Theme.lg
+                Layout.bottomMargin: Theme.md
+                Layout.topMargin: Theme.sm
+                text: qsTr("Close")
+                intent: "primary"
+                onClicked: errorDialog.close()
+            }
+        }
+
+        ScrollView {
+            id: errorScroll
+            width: parent.width
+            implicitHeight: Math.min(220, errorTextArea.implicitHeight + Theme.sm * 2)
+            clip: true
+            ScrollWheel {
+                flickable: errorScroll.contentItem as Flickable
+            }
+
+            TextArea {
+                id: errorTextArea
+                width: errorScroll.availableWidth
+                text: errorDialog.detailText
+                color: Theme.text
+                font.pixelSize: Theme.fontBase
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextArea.WrapAnywhere
+                textFormat: TextArea.PlainText
+                background: Rectangle {
+                    color: Theme.bgAlt
+                    radius: Theme.radius
+                    border.color: Theme.border
+                    border.width: 1
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: errorCopiedFeedback
+        interval: 2000
+        repeat: false
+    }
+
     AppDialog {
         id: statusDetailsDialog
         title: qsTr("Status Details")
@@ -2297,6 +2446,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                ScrollWheel {
+                    flickable: statusScroll.contentItem as Flickable
+                }
 
                 TextArea {
                     id: statusTextArea

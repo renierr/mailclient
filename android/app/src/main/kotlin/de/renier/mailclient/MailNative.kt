@@ -173,9 +173,10 @@ object MailNative {
 
     // "Export" as one core job (like Qt): the message's missing files
     // download under `export:<folderId>:<uid>`; once it finishes,
-    // assembleEml builds the file locally (fails while bytes are missing).
+    // assembleEml builds the file locally (fails while bytes are missing when
+    // includeAttachments is true; omits regular attachments when false).
     @JvmStatic external fun exportFetch(folderId: Long, uid: Int)
-    @JvmStatic external fun assembleEml(folderId: Long, uid: Int): ByteArray
+    @JvmStatic external fun assembleEml(folderId: Long, uid: Int, includeAttachments: Boolean): ByteArray
 
     // Step 0a shell reads: accounts, folder navigation, outbox pill.
     // JSON or plain strings across, ids back as strings.

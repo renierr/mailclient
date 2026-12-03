@@ -301,6 +301,7 @@ AppDialog {
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
             }
+            ScrollWheel {}
 
             Keys.onReturnPressed: {
                 if (!root.reviewing && currentIndex >= 0 && currentIndex < count && root.editingAddress === "") {

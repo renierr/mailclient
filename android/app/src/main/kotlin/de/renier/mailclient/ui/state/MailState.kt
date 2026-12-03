@@ -122,6 +122,8 @@ class MailState(internal val appContext: Context, internal val scope: CoroutineS
         internal set
     var notice: String? by mutableStateOf(null)
         internal set
+    var alertError: Pair<String, String>? by mutableStateOf(null)
+        internal set
     // Some account checks in the background (push or poll, quiet or not):
     // the shell then asks for the notification permission.
     var backgroundChecks by mutableStateOf(false)
@@ -281,6 +283,18 @@ class MailState(internal val appContext: Context, internal val scope: CoroutineS
 
     fun consumeNotice() {
         notice = null
+    }
+
+    /** Surface a prominent error dialog (e.g. failed export/save) and mark the status strip red. */
+    fun showError(title: String, detail: String) {
+        val text = detail.ifEmpty { "An error occurred" }
+        status = text
+        statusError = true
+        alertError = title to text
+    }
+
+    fun dismissError() {
+        alertError = null
     }
 
     /** [offer]'s bar is gone; a newer offer stays. */

@@ -53,7 +53,11 @@ fun CombinedInbox(state: MailState, onOpen: (MessageRow) -> Unit) {
     var deleting by remember { mutableStateOf<MessageRow?>(null) }
     var purging by remember { mutableStateOf<MessageRow?>(null) }
     var destinations by remember { mutableStateOf<List<Folder>>(emptyList()) }
-    val saver = rememberEmlSaver(state, onSaved = { state.info("Saved") }, onFailed = { state.info(it) })
+    val saver = rememberEmlSaver(
+        state = state,
+        onSaved = { state.info("Saved") },
+        onFailed = { state.showError("Could not save .eml", it) },
+    )
 
     LaunchedEffect(moving?.accountId) {
         val account = moving?.accountId ?: return@LaunchedEffect
@@ -95,7 +99,8 @@ fun CombinedInbox(state: MailState, onOpen: (MessageRow) -> Unit) {
             RowAction.Trash -> trash(row)
             RowAction.Purge -> purging = row
             RowAction.Similar -> state.openCombinedMessage(row) { _, folder, uid -> state.findSimilar(folder, uid) }
-            RowAction.SaveEml -> saver(row.folderId, row.uid)
+            RowAction.SaveEml -> saver(row.folderId, row.uid, true)
+            RowAction.SaveEmlNoAttachments -> saver(row.folderId, row.uid, false)
         }
     }
 

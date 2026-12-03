@@ -47,10 +47,42 @@ pub fn safe_eml_filename(subject: Option<&str>, uid: u32) -> String {
     }
 }
 
+/// Controls what [`prepare_with_options`], [`assemble_eml_with_options`], and
+/// [`export_eml_to_with_options`] include in an exported `.eml` file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExportOptions {
+    /// Include regular file attachments (`true` by default). When `false`,
+    /// regular attachments are omitted and only already-cached inline body
+    /// images are kept, so the export works offline without downloading files.
+    pub include_attachments: bool,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        Self {
+            include_attachments: true,
+        }
+    }
+}
+
 /// How many files (inline parts included) [`prepare`] still has to
 /// download: zero means an export needs no network.
 pub fn missing(db: &Db, folder_id: i64, uid: u32) -> std::result::Result<usize, String> {
+    missing_with_options(db, folder_id, uid, ExportOptions::default())
+}
+
+/// Like [`missing`], honouring [`ExportOptions`]. Exporting without
+/// attachments never needs a network download.
+pub fn missing_with_options(
+    db: &Db,
+    folder_id: i64,
+    uid: u32,
+    options: ExportOptions,
+) -> std::result::Result<usize, String> {
     let m = messages::get_by_uid(db, folder_id, uid).map_err(|e| e.to_string())?;
+    if !options.include_attachments {
+        return Ok(0);
+    }
     crate::sync::attachments::missing_count(db, m.id, true).map_err(|e| e.to_string())
 }
 
@@ -58,7 +90,21 @@ pub fn missing(db: &Db, folder_id: i64, uid: u32) -> std::result::Result<usize, 
 /// is still missing, so [`assemble_eml`] can build a complete file. A no-op
 /// without network access when everything is cached.
 pub async fn prepare(db: &Db, folder_id: i64, uid: u32) -> std::result::Result<(), String> {
+    prepare_with_options(db, folder_id, uid, ExportOptions::default()).await
+}
+
+/// Like [`prepare`], honouring [`ExportOptions`]. Exporting without
+/// attachments is a local no-op (after confirming the message exists).
+pub async fn prepare_with_options(
+    db: &Db,
+    folder_id: i64,
+    uid: u32,
+    options: ExportOptions,
+) -> std::result::Result<(), String> {
     let m = messages::get_by_uid(db, folder_id, uid).map_err(|e| e.to_string())?;
+    if !options.include_attachments {
+        return Ok(());
+    }
     crate::sync::attachments::ensure_cached(db, m.id, true).await?;
     Ok(())
 }
@@ -67,6 +113,17 @@ pub async fn prepare(db: &Db, folder_id: i64, uid: u32) -> std::result::Result<(
 /// suggested name). Creates missing parent directories and returns the
 /// resolved path.
 pub fn export_eml_to(db: &Db, folder_id: i64, uid: u32, target: &str) -> Result<PathBuf> {
+    export_eml_to_with_options(db, folder_id, uid, target, ExportOptions::default())
+}
+
+/// Like [`export_eml_to`], honouring [`ExportOptions`].
+pub fn export_eml_to_with_options(
+    db: &Db,
+    folder_id: i64,
+    uid: u32,
+    target: &str,
+    options: ExportOptions,
+) -> Result<PathBuf> {
     let trimmed = target.trim();
     if trimmed.is_empty() {
         return Err(StoreError::InvalidInput("choose where to save".into()));
@@ -77,7 +134,7 @@ pub fn export_eml_to(db: &Db, folder_id: i64, uid: u32, target: &str) -> Result<
     } else if dest.extension().is_none() {
         dest.set_extension("eml");
     }
-    let bytes = assemble_eml(db, folder_id, uid)?;
+    let bytes = assemble_eml_with_options(db, folder_id, uid, options)?;
     if let Some(parent) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }
@@ -88,30 +145,55 @@ pub fn export_eml_to(db: &Db, folder_id: i64, uid: u32, target: &str) -> Result<
 /// Assemble full RFC 5322 MIME message bytes for an existing message. Fails
 /// when attachment bytes are not cached (run [`prepare`] first).
 pub fn assemble_eml(db: &Db, folder_id: i64, uid: u32) -> Result<Vec<u8>> {
+    assemble_eml_with_options(db, folder_id, uid, ExportOptions::default())
+}
+
+/// Like [`assemble_eml`], honouring [`ExportOptions`].
+pub fn assemble_eml_with_options(
+    db: &Db,
+    folder_id: i64,
+    uid: u32,
+    options: ExportOptions,
+) -> Result<Vec<u8>> {
     let m = messages::get_by_uid(db, folder_id, uid)?;
-    let files = messages::list_attachments(db, m.id)?;
-    assemble_message_eml(&m, &files)
+    let files = messages::list_attachments_with_data(db, m.id)?;
+    assemble_message_eml_with_options(&m, &files, options)
 }
 
 /// Pure assembly of message metadata + attachments into RFC 5322 bytes.
 pub fn assemble_message_eml(m: &Message, files: &[Attachment]) -> Result<Vec<u8>> {
+    assemble_message_eml_with_options(m, files, ExportOptions::default())
+}
+
+/// Like [`assemble_message_eml`], honouring [`ExportOptions`].
+pub fn assemble_message_eml_with_options(
+    m: &Message,
+    files: &[Attachment],
+    options: ExportOptions,
+) -> Result<Vec<u8>> {
     let mut inlines = Vec::new();
     let mut attached = Vec::new();
     let mut missing = 0;
     for a in files {
+        let cid = a
+            .content_id
+            .as_deref()
+            .map(|c| c.trim().trim_matches(['<', '>']))
+            .filter(|c| !c.is_empty());
+        let is_inline_part = cid.is_some() && a.is_inline;
+        if !options.include_attachments && !is_inline_part {
+            continue;
+        }
         let Some(bytes) = attachment_bytes(a)? else {
-            missing += 1;
+            if options.include_attachments {
+                missing += 1;
+            }
             continue;
         };
         let mime = a
             .mime_type
             .clone()
             .unwrap_or_else(|| "application/octet-stream".into());
-        let cid = a
-            .content_id
-            .as_deref()
-            .map(|c| c.trim().trim_matches(['<', '>']))
-            .filter(|c| !c.is_empty());
         match cid {
             Some(cid) if a.is_inline => inlines.push(InlinePart {
                 cid: cid.to_string(),

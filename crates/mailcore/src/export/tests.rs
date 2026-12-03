@@ -364,3 +364,238 @@ fn missing_counts_uncached_files_inline_included() {
     assert_eq!(missing(&db, folder_id, 104), Ok(2));
     assert!(missing(&db, folder_id, 999).is_err());
 }
+
+#[test]
+fn assemble_and_export_read_cached_attachment_blobs_from_db() {
+    let (db, acc_id, folder_id) = make_test_db();
+    let id = messages::upsert(
+        &db,
+        &NewMessage {
+            account_id: acc_id,
+            folder_id,
+            uid: 105,
+            message_id_header: Some("msg-105@example.com".into()),
+            thread_id: None,
+            subject: Some("With Files".into()),
+            from_addr: Some("sender@example.com".into()),
+            from_name: None,
+            to_addrs: vec!["me@example.com".into()],
+            cc_addrs: vec![],
+            bcc_addrs: vec![],
+            reply_to: None,
+            date: Some("2026-10-03T16:00:00Z".into()),
+            snippet: None,
+            body_text: Some("See attached.".into()),
+            body_html: Some("<p>See <img src=\"cid:logo@example.com\"></p>".into()),
+            raw_headers: None,
+            is_read: true,
+            is_starred: false,
+            is_draft: false,
+            has_attachments: true,
+            keywords: vec![],
+            size: 120,
+            downloaded_full: true,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("contract.pdf".into()),
+            mime_type: Some("application/pdf".into()),
+            content_id: None,
+            size: 8,
+            data: Some(b"%PDF-1.7".to_vec()),
+            is_inline: false,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("logo.png".into()),
+            mime_type: Some("image/png".into()),
+            content_id: Some("<logo@example.com>".into()),
+            size: 4,
+            data: Some(b"\x89PNG".to_vec()),
+            is_inline: true,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(missing(&db, folder_id, 105), Ok(0));
+    let temp = tempfile::tempdir().unwrap();
+    let out_path = export_eml_to(&db, folder_id, 105, temp.path().to_str().unwrap()).unwrap();
+    let written = std::fs::read(&out_path).unwrap();
+    let parsed = mail_parser::MessageParser::default()
+        .parse(&written)
+        .unwrap();
+    assert_eq!(parsed.subject(), Some("With Files"));
+    let files: Vec<_> = parsed.attachments().collect();
+    assert!(
+        files
+            .iter()
+            .any(|a| a.attachment_name() == Some("contract.pdf") && a.contents() == b"%PDF-1.7"),
+        "exported .eml must contain the cached attachment bytes from SQLite"
+    );
+    let raw_lower = String::from_utf8_lossy(&written).to_ascii_lowercase();
+    assert!(raw_lower.contains("content-id: <logo@example.com>"));
+}
+
+#[test]
+fn assemble_eml_refuses_uncached_db_attachment() {
+    let (db, acc_id, folder_id) = make_test_db();
+    let id = messages::upsert(
+        &db,
+        &NewMessage {
+            account_id: acc_id,
+            folder_id,
+            uid: 106,
+            message_id_header: None,
+            thread_id: None,
+            subject: Some("Uncached".into()),
+            from_addr: Some("sender@example.com".into()),
+            from_name: None,
+            to_addrs: vec!["me@example.com".into()],
+            cc_addrs: vec![],
+            bcc_addrs: vec![],
+            reply_to: None,
+            date: Some("2026-10-03T16:05:00Z".into()),
+            snippet: None,
+            body_text: Some("Pending.".into()),
+            body_html: None,
+            raw_headers: None,
+            is_read: true,
+            is_starred: false,
+            is_draft: false,
+            has_attachments: true,
+            keywords: vec![],
+            size: 80,
+            downloaded_full: true,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("report.pdf".into()),
+            mime_type: Some("application/pdf".into()),
+            content_id: None,
+            size: 1024,
+            data: None,
+            is_inline: false,
+        },
+    )
+    .unwrap();
+
+    let err = assemble_eml(&db, folder_id, 106).unwrap_err();
+    assert!(err.to_string().contains("not downloaded"), "{err}");
+}
+
+#[test]
+fn export_without_attachments_omits_files_and_needs_no_download() {
+    let (db, acc_id, folder_id) = make_test_db();
+    let id = messages::upsert(
+        &db,
+        &NewMessage {
+            account_id: acc_id,
+            folder_id,
+            uid: 107,
+            message_id_header: Some("msg-107@example.com".into()),
+            thread_id: None,
+            subject: Some("Slim Export".into()),
+            from_addr: Some("sender@example.com".into()),
+            from_name: None,
+            to_addrs: vec!["me@example.com".into()],
+            cc_addrs: vec![],
+            bcc_addrs: vec![],
+            reply_to: None,
+            date: Some("2026-10-03T16:10:00Z".into()),
+            snippet: None,
+            body_text: Some("Body text".into()),
+            body_html: Some("<p>Body <img src=\"cid:logo@example.com\"></p>".into()),
+            raw_headers: None,
+            is_read: true,
+            is_starred: false,
+            is_draft: false,
+            has_attachments: true,
+            keywords: vec![],
+            size: 120,
+            downloaded_full: true,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("big.zip".into()),
+            mime_type: Some("application/zip".into()),
+            content_id: None,
+            size: 5_000_000,
+            data: None,
+            is_inline: false,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("cached.pdf".into()),
+            mime_type: Some("application/pdf".into()),
+            content_id: None,
+            size: 4,
+            data: Some(b"%PDF".to_vec()),
+            is_inline: false,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("logo.png".into()),
+            mime_type: Some("image/png".into()),
+            content_id: Some("<logo@example.com>".into()),
+            size: 4,
+            data: Some(b"\x89PNG".to_vec()),
+            is_inline: true,
+        },
+    )
+    .unwrap();
+    messages::add_attachment(
+        &db,
+        id,
+        &crate::models::NewAttachment {
+            filename: Some("huge-inline.png".into()),
+            mime_type: Some("image/png".into()),
+            content_id: Some("<huge@example.com>".into()),
+            size: 9_000_000,
+            data: None,
+            is_inline: true,
+        },
+    )
+    .unwrap();
+
+    let no_att = ExportOptions {
+        include_attachments: false,
+    };
+    assert_eq!(missing_with_options(&db, folder_id, 107, no_att), Ok(0));
+    let bytes = assemble_eml_with_options(&db, folder_id, 107, no_att).unwrap();
+    let parsed = mail_parser::MessageParser::default().parse(&bytes).unwrap();
+    assert_eq!(parsed.subject(), Some("Slim Export"));
+    assert!(parsed.body_text(0).unwrap().contains("Body text"));
+    let names: Vec<_> = parsed
+        .attachments()
+        .filter_map(|a| a.attachment_name())
+        .collect();
+    assert!(!names.contains(&"big.zip"), "{names:?}");
+    assert!(!names.contains(&"cached.pdf"), "{names:?}");
+    let raw_lower = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
+    assert!(raw_lower.contains("content-id: <logo@example.com>"));
+    assert!(!raw_lower.contains("huge@example.com"));
+}

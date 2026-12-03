@@ -154,6 +154,35 @@ pub fn inline_images(db: &Db, message_id: i64) -> Result<Vec<crate::html::Inline
     Ok(rows)
 }
 
+/// List every attachment of a message together with its stored BLOB bytes
+/// (for `.eml` assembly, which needs every part's payload). Ordered with
+/// regular attachments first, inline parts last.
+pub fn list_attachments_with_data(db: &Db, message_id: i64) -> Result<Vec<Attachment>> {
+    let mut stmt = db.conn().prepare(
+        "select id, message_id, filename, mime_type, size, content_id,
+            storage_path, data, is_inline
+         from attachments where message_id = ?1 order by is_inline, id",
+    )?;
+    let rows = stmt
+        .query_map([message_id], row_to_attachment)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+fn row_to_attachment(row: &rusqlite::Row<'_>) -> rusqlite::Result<Attachment> {
+    Ok(Attachment {
+        id: row.get(0)?,
+        message_id: row.get(1)?,
+        filename: row.get(2)?,
+        mime_type: row.get(3)?,
+        size: crate::store::int_col(row, 4)?,
+        content_id: row.get(5)?,
+        storage_path: row.get(6)?,
+        data: row.get::<_, Option<Vec<u8>>>(7)?,
+        is_inline: row.get::<_, i64>(8)? != 0,
+    })
+}
+
 /// Fetch one attachment with its bytes (for save/open).
 pub fn get_attachment(db: &Db, id: i64) -> Result<Attachment> {
     db.conn()
@@ -162,19 +191,7 @@ pub fn get_attachment(db: &Db, id: i64) -> Result<Attachment> {
                 storage_path, data, is_inline
              from attachments where id = ?1",
             [id],
-            |row| {
-                Ok(Attachment {
-                    id: row.get(0)?,
-                    message_id: row.get(1)?,
-                    filename: row.get(2)?,
-                    mime_type: row.get(3)?,
-                    size: crate::store::int_col(row, 4)?,
-                    content_id: row.get(5)?,
-                    storage_path: row.get(6)?,
-                    data: row.get::<_, Option<Vec<u8>>>(7)?,
-                    is_inline: row.get::<_, i64>(8)? != 0,
-                })
-            },
+            row_to_attachment,
         )
         .optional()?
         .ok_or_else(|| StoreError::NotFound(format!("attachment {id}")))

@@ -128,6 +128,9 @@ AppDialog {
     contentItem: ScrollView {
         id: bodyScroll
         clip: true
+        ScrollWheel {
+            flickable: bodyScroll.contentItem as Flickable
+        }
 
         ColumnLayout {
             width: bodyScroll.availableWidth

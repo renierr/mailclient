@@ -44,9 +44,10 @@ pub mod qobject {
 
         /// Fired when a background network job finishes. Feeds are already
         /// refreshed. `kind` is `"Sync"` / `"Send"` / `"Delete"` / …,
-        /// `outcome` is the machine-readable result (`SendOutcome::outcome`:
-        /// `"sent"` / `"sent_partial"`, `""` for jobs without one) — key
-        /// decisions off it, never off matching the status prose.
+        /// `outcome` is the machine-readable result (`"error"` when the job
+        /// failed, `SendOutcome::outcome`: `"sent"` / `"sent_partial"`, or
+        /// `""` for other successful jobs) — key decisions off it, never off
+        /// matching the status prose.
         #[qsignal]
         fn job_finished(self: Pin<&mut Self>, kind: &QString, status: &QString, outcome: &QString);
 
@@ -521,7 +522,8 @@ pub mod qobject {
         fn download_inline_images(self: Pin<&mut Self>, folder_id: i64, uid: i32) -> QString;
 
         /// Export one message as a standard RFC 5322 .eml file at `path`.
-        /// Downloads attachments first when they are not cached yet.
+        /// When `include_attachments` is true, downloads missing attachments
+        /// first; when false, omits regular attachments and runs locally.
         /// `folder_path` names the message's folder in `account_id`.
         #[qinvokable]
         fn export_message(
@@ -530,6 +532,7 @@ pub mod qobject {
             folder_path: &QString,
             uid: i32,
             path: &QString,
+            include_attachments: bool,
         ) -> QString;
 
         /// Suggested filename for exporting a message as .eml

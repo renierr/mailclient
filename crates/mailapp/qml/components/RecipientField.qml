@@ -98,6 +98,7 @@ Item {
             implicitHeight: Math.min(contentHeight, 220)
             model: suggestionModel
             clip: true
+            ScrollWheel {}
             delegate: ItemDelegate {
                 width: ListView.view.width
                 implicitHeight: Math.round(44 * Theme.uiScale)

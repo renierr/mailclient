@@ -214,6 +214,9 @@ AppDialog {
         id: scroll
         clip: true
         contentWidth: availableWidth
+        ScrollWheel {
+            flickable: scroll.contentItem as Flickable
+        }
 
         ColumnLayout {
             width: scroll.availableWidth

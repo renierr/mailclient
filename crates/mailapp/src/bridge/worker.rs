@@ -286,7 +286,7 @@ where
         });
         let (status, refresh, job_outcome) = match outcome {
             Ok(done) => (done.status, done.refresh, done.outcome),
-            Err(e) => (e, None, String::new()),
+            Err(e) => (e, None, "error".to_string()),
         };
         // The whole folder as JSON is the expensive part of a refresh, so it
         // is built here rather than on the GUI thread. It is a guess at what

@@ -143,7 +143,7 @@ fun ListScreen(
     val emlSaver = rememberEmlSaver(
         state = state,
         onSaved = { state.info("Saved") },
-        onFailed = { state.info(it) },
+        onFailed = { state.showError("Could not save .eml", it) },
     )
 
     fun onRowAction(action: RowAction, m: MessageRow) {
@@ -156,7 +156,8 @@ fun ListScreen(
             RowAction.Trash -> if (state.rowDeletePrompt(m).ask) rowTrash = m else state.rowTrash(m)
             RowAction.Purge -> rowPurge = m
             RowAction.Similar -> state.findSimilar(state.rowFolderId(m), m.uid)
-            RowAction.SaveEml -> emlSaver(state.rowFolderId(m), m.uid)
+            RowAction.SaveEml -> emlSaver(state.rowFolderId(m), m.uid, true)
+            RowAction.SaveEmlNoAttachments -> emlSaver(state.rowFolderId(m), m.uid, false)
         }
     }
 

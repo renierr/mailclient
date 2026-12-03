@@ -830,6 +830,9 @@ Dialog {
                 anchors.margins: 1
                 visible: root.sourceMode
                 clip: true
+                ScrollWheel {
+                    flickable: sourceScroll.contentItem as Flickable
+                }
 
                 TextArea {
                     id: sourceArea

@@ -68,6 +68,7 @@ AppDialog {
         ScrollBar.vertical: ScrollBar {
             policy: ScrollBar.AsNeeded
         }
+        ScrollWheel {}
 
         delegate: Rectangle {
             id: accountRow

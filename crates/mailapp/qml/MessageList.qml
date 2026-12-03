@@ -139,6 +139,7 @@ Rectangle {
     signal bulkPurgeRequested(var uids)
     signal sortRequested(string field, bool descending)
     signal statusMessage(string text)
+    signal errorMessage(string title, string detail)
 
     readonly property bool hasDateFilter: root.filterAfter !== "" || root.filterBefore !== ""
     readonly property bool hasQuickFilter: !root.combined && (root.filterUnread || root.filterStarred || root.filterAttachments
@@ -168,6 +169,7 @@ Rectangle {
     property string menuFolderPath: ""
     property bool menuStarred: false
     property bool menuUnread: false
+    property bool menuHasAttachments: false
     property var menuCombined: ({})
 
     function combinedTarget(m) {
@@ -1022,6 +1024,7 @@ Rectangle {
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
             }
+            ScrollWheel {}
 
             delegate: Item {
                 id: row
@@ -1172,6 +1175,7 @@ Rectangle {
                             root.menuFolderPath = row.model.folder !== undefined ? row.model.folder : root.folderName;
                             root.menuStarred = row.model.starred;
                             root.menuUnread = row.model.unread;
+                            root.menuHasAttachments = row.model.has_attachments === true;
                             root.menuCombined = root.combinedTarget(row.model);
                             rowMenu.popup();
                         } else if (root.combined) {
@@ -1373,6 +1377,7 @@ Rectangle {
                                                                                            root.folderName;
                                     root.menuStarred = row.model.starred;
                                     root.menuUnread = row.model.unread;
+                                    root.menuHasAttachments = row.model.has_attachments === true;
                                     root.menuCombined = root.combinedTarget(row.model);
                                     rowMenu.popup();
                                 }
@@ -1524,8 +1529,15 @@ Rectangle {
         }
         AppMenuItem {
             glyph: Icons.fileDownload
-            label: qsTr("Save as .eml…")
-            onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId)
+            label: root.menuHasAttachments ? qsTr("Save as .eml (with attachments)…") : qsTr("Save as .eml…")
+            onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, true)
+        }
+        AppMenuItem {
+            visible: root.menuHasAttachments
+            height: visible ? implicitHeight : 0
+            glyph: Icons.fileDownload
+            label: qsTr("Save as .eml (without attachments)…")
+            onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, false)
         }
         AppMenuItem {
             visible: !root.menuDeletePermanent
@@ -1882,5 +1894,6 @@ Rectangle {
         backend: root.backend
         accountId: root.accountId
         onStatusMessage: text => root.statusMessage(text)
+        onExportFailed: message => root.errorMessage(qsTr("Could not save .eml"), message)
     }
 }

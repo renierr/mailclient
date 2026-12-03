@@ -271,6 +271,7 @@ Rectangle {
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
             }
+            ScrollWheel {}
 
             delegate: ItemDelegate {
                 id: folderRow

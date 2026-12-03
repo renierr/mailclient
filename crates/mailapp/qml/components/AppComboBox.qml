@@ -56,6 +56,7 @@ ComboBox {
             model: control.delegateModel
             currentIndex: control.highlightedIndex
             ScrollBar.vertical: ScrollBar {}
+            ScrollWheel {}
         }
     }
 

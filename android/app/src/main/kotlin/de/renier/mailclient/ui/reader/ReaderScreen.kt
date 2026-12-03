@@ -142,7 +142,9 @@ fun ReaderScreen(
             try {
                 work()
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) { state.info("Error: ${e.message}") }
+                withContext(Dispatchers.Main) {
+                    state.showError("Could not complete action", e.message ?: "Operation failed")
+                }
             }
         }
     }
@@ -170,7 +172,7 @@ fun ReaderScreen(
     val emlSaver = rememberEmlSaver(
         state = state,
         onSaved = { state.info("Saved") },
-        onFailed = { state.info(it) },
+        onFailed = { state.showError("Could not save .eml", it) },
     )
 
     LaunchedEffect(folderId, uid, reloadTick, allowRemote) {
@@ -432,14 +434,15 @@ fun ReaderScreen(
                                 expanded = menu,
                                 onDismiss = { menu = false },
                                 showRemote = m.optBoolean("has_remote_images") && !allowRemote,
+                                hasAttachments = m.optBoolean("has_attachments"),
                                 onMove = { dialog = ReaderDialog.Move },
                                 onSimilar = {
                                     state.findSimilar(folderId, uid)
                                     onShowSimilar()
                                 },
                                 onRemote = { remoteOnce = true },
-                                onSaveEml = {
-                                    emlSaver(folderId, uid)
+                                onSaveEml = { includeAttachments ->
+                                    emlSaver(folderId, uid, includeAttachments)
                                 },
                                 onHeaders = {
                                     bg {
@@ -572,10 +575,11 @@ private fun ReaderMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     showRemote: Boolean,
+    hasAttachments: Boolean,
     onMove: () -> Unit,
     onSimilar: () -> Unit,
     onRemote: () -> Unit,
-    onSaveEml: () -> Unit,
+    onSaveEml: (Boolean) -> Unit,
     onHeaders: () -> Unit,
     onPurge: () -> Unit,
 ) {
@@ -592,7 +596,13 @@ private fun ReaderMenu(
         item("Move to…", R.drawable.ic_folder, onMove)
         item("Find similar", R.drawable.ic_search, onSimilar)
         if (showRemote) item("Show remote images", R.drawable.ic_image, onRemote)
-        item("Save as .eml…", R.drawable.ic_save, onSaveEml)
+        item(
+            if (hasAttachments) "Save as .eml (with attachments)…" else "Save as .eml…",
+            R.drawable.ic_save,
+        ) { onSaveEml(true) }
+        if (hasAttachments) {
+            item("Save as .eml (without attachments)…", R.drawable.ic_save) { onSaveEml(false) }
+        }
         item("Show headers", R.drawable.ic_info, onHeaders)
         item("Delete permanently…", R.drawable.ic_delete_forever, onPurge)
     }

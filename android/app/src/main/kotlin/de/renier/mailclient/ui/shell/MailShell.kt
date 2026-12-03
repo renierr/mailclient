@@ -536,6 +536,16 @@ fun MailShell(openPayload: String?, onConsumeOpen: () -> Unit) {
             state.consumeNotice()
         }
     }
+    state.alertError?.let { (title, detail) ->
+        TextDialog(
+            title = title,
+            text = detail,
+            icon = R.drawable.ic_error,
+            error = true,
+            onCopied = state::info,
+            onDismiss = { state.dismissError() },
+        )
+    }
 
     // Tools menu: the search scope toggle, then the tools (AGENTS.md shell
     // order). No second Compose or Accounts entry anywhere else.

@@ -60,6 +60,7 @@ Rectangle {
     signal purgeRequested
     signal findSimilarRequested
     signal statusMessage(string text)
+    signal errorMessage(string title, string detail)
 
     color: Theme.bg
 
@@ -250,7 +251,7 @@ Rectangle {
         root.statusMessage(qsTr("Opening…"));
         var url = root.backend.open_attachment(a.id);
         if (url !== "")
-            root.statusMessage(url);
+            root.errorMessage(qsTr("Could not open attachment"), url);
     }
 
     // Full headers for the opened mail (sender display name, To/Cc, full
@@ -401,24 +402,7 @@ Rectangle {
                 plainFlick.contentY = Math.max(0, Math.min(maxY, plainFlick.contentY + dy));
             }
 
-            // Custom wheel speed: Qt Quick's default Flickable wheel step is
-            // sluggish on Wayland (where mice may report small pixelDelta).
-            // Match Chromium's ~100px/notch for mice while keeping 1:1 pixel
-            // scrolling on touchpads.
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    var step = 0;
-                    if (event.pixelDelta.y !== 0 && event.device && event.device.type === InputDevice.TouchPad)
-                        step = -event.pixelDelta.y;
-                    else if (event.angleDelta.y !== 0)
-                        step = -(event.angleDelta.y / 120.0) * Math.round(100 * Theme.uiScale);
-                    else if (event.pixelDelta.y !== 0)
-                        step = -event.pixelDelta.y;
-                    if (step !== 0)
-                        plainFlick.scrollPlainBy(step);
-                }
-            }
+            ScrollWheel {}
 
             // Auto-scroll while drag-selecting past the top or bottom edge of
             // the viewport, extending the selection continuously.
@@ -1145,8 +1129,15 @@ Rectangle {
         }
         AppMenuItem {
             glyph: Icons.fileDownload
-            label: qsTr("Save as .eml…")
-            onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid)
+            label: root.message && root.message.has_attachments === true ? qsTr("Save as .eml (with attachments)…") : qsTr("Save as .eml…")
+            onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, true)
+        }
+        AppMenuItem {
+            visible: root.message && root.message.has_attachments === true
+            height: visible ? implicitHeight : 0
+            glyph: Icons.fileDownload
+            label: qsTr("Save as .eml (without attachments)…")
+            onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, false)
         }
         MenuSeparator {}
         AppMenuItem {
@@ -1341,7 +1332,7 @@ Rectangle {
                 root.statusMessage(qsTr("Saving…"));
                 var r = root.backend.save_attachment(attachmentId, selectedFile.toString());
                 if (r !== "")
-                    root.statusMessage(r);
+                    root.errorMessage(qsTr("Could not save attachment"), r);
             }
         }
     }
@@ -1354,7 +1345,7 @@ Rectangle {
                 root.statusMessage(qsTr("Saving…"));
                 var r = root.backend.save_all_attachments(root.folderId, root.messageUid, selectedFolder.toString());
                 if (r !== "")
-                    root.statusMessage(r);
+                    root.errorMessage(qsTr("Could not save attachments"), r);
             }
         }
     }
@@ -1364,6 +1355,7 @@ Rectangle {
         backend: root.backend
         accountId: root.accountId
         onStatusMessage: text => root.statusMessage(text)
+        onExportFailed: message => root.errorMessage(qsTr("Could not save .eml"), message)
     }
 
     // --- headers dialog ---------------------------------------------------
@@ -1396,6 +1388,9 @@ Rectangle {
             id: headersScroll
             clip: true
             contentWidth: availableWidth
+            ScrollWheel {
+                flickable: headersScroll.contentItem as Flickable
+            }
 
             ColumnLayout {
                 width: headersScroll.availableWidth
