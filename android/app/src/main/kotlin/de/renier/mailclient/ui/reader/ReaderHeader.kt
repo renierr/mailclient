@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -105,11 +106,12 @@ fun ReaderHeader(
                     }
                 }
             }
-            Text(
-                m.optString("subject", "(no subject)"),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-            )
+            SelectionContainer(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    m.optString("subject", "(no subject)"),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            }
         }
         Row(verticalAlignment = Alignment.Top) {
             Avatar(
@@ -117,36 +119,38 @@ fun ReaderHeader(
                 avatarLight = m.optString("avatar_light"),
                 avatarDark = m.optString("avatar_dark"),
             )
-            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                val name = m.optString("from_name")
-                val addr = m.optString("from")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        name.ifEmpty { addr },
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        "  " + m.optString("date").ifEmpty { headers.optString("date") },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-                if (name.isNotEmpty()) Muted(addr)
-                val to = m.optString("to").ifEmpty { headers.optString("to") }
-                if (to.isNotEmpty() && !detailsExpanded) Muted("to $to")
-                val replyTo = m.optString("reply_to")
-                if (m.optBoolean("reply_to_differs") && replyTo.isNotEmpty()) {
-                    Text(
-                        "Replies go to $replyTo, not to the sender",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.error,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            SelectionContainer(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                Column {
+                    val name = m.optString("from_name")
+                    val addr = m.optString("from")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name.ifEmpty { addr },
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Text(
+                            "  " + m.optString("date").ifEmpty { headers.optString("date") },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    if (name.isNotEmpty()) Muted(addr)
+                    val to = m.optString("to").ifEmpty { headers.optString("to") }
+                    if (to.isNotEmpty() && !detailsExpanded) Muted("to $to")
+                    val replyTo = m.optString("reply_to")
+                    if (m.optBoolean("reply_to_differs") && replyTo.isNotEmpty()) {
+                        Text(
+                            "Replies go to $replyTo, not to the sender",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             IconButton(onClick = onToggleDetails) {
@@ -246,16 +250,18 @@ private fun Details(m: JSONObject, h: JSONObject) {
         "Date" to h.optString("date"),
         "Reply-To" to h.optString("reply_to"),
     ).filter { it.second.isNotEmpty() }
-    Column(modifier = Modifier.padding(start = 52.dp, end = 8.dp)) {
-        for ((label, value) in rows) {
-            Row(modifier = Modifier.padding(vertical = 2.dp)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(64.dp),
-                )
-                Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+    SelectionContainer {
+        Column(modifier = Modifier.padding(start = 52.dp, end = 8.dp)) {
+            for ((label, value) in rows) {
+                Row(modifier = Modifier.padding(vertical = 2.dp)) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(64.dp),
+                    )
+                    Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                }
             }
         }
     }

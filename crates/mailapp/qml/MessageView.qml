@@ -104,6 +104,8 @@ Rectangle {
         root.remoteHtml = "";
         root.headerExpanded = false;
         root.hoveredLinkUrl = "";
+        plainFlick.contentY = 0;
+        plainText.deselect();
         root.loadHeaders();
         root.reloadHtml();
     }
@@ -385,26 +387,96 @@ Rectangle {
             anchors.fill: parent
             visible: !root.isHtml
             contentWidth: width
-            contentHeight: headerBlock.height + plainText.implicitHeight + Theme.lg * 2
+            contentHeight: headerBlock.height + plainText.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
+            // Mouse drag selects text instead of flick-panning the page;
+            // wheel, touchpad and the scrollbar handle scrolling.
+            interactive: false
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
             }
 
-            TextEdit {
+            function scrollPlainBy(dy) {
+                var maxY = Math.max(0, plainFlick.contentHeight - plainFlick.height);
+                plainFlick.contentY = Math.max(0, Math.min(maxY, plainFlick.contentY + dy));
+            }
+
+            // Custom wheel speed: Qt Quick's default Flickable wheel step is
+            // sluggish on Wayland (where mice may report small pixelDelta).
+            // Match Chromium's ~100px/notch for mice while keeping 1:1 pixel
+            // scrolling on touchpads.
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: event => {
+                    var step = 0;
+                    if (event.pixelDelta.y !== 0 && event.device && event.device.type === InputDevice.TouchPad)
+                        step = -event.pixelDelta.y;
+                    else if (event.angleDelta.y !== 0)
+                        step = -(event.angleDelta.y / 120.0) * Math.round(100 * Theme.uiScale);
+                    else if (event.pixelDelta.y !== 0)
+                        step = -event.pixelDelta.y;
+                    if (step !== 0)
+                        plainFlick.scrollPlainBy(step);
+                }
+            }
+
+            // Auto-scroll while drag-selecting past the top or bottom edge of
+            // the viewport, extending the selection continuously.
+            Timer {
+                id: plainAutoScroll
+                interval: 16
+                repeat: true
+                running: plainDragObserver.active && !root.isHtml
+                onTriggered: {
+                    // Ignore plain clicks/double-clicks near the edges until the
+                    // pointer actually drags.
+                    var tr = plainDragObserver.translation;
+                    if (Math.abs(tr.x) < 4 && Math.abs(tr.y) < 4 && plainText.selectedText.length === 0)
+                        return;
+                    var scene = plainDragObserver.point.scenePosition;
+                    var vp = plainFlick.mapFromItem(null, scene.x, scene.y);
+                    var edge = Math.round(28 * Theme.uiScale);
+                    var dy = 0;
+                    if (vp.y > plainFlick.height - edge)
+                        dy = Math.min(36, Math.max(4, (vp.y - (plainFlick.height - edge)) * 0.35));
+                    else if (vp.y < edge)
+                        dy = -Math.min(36, Math.max(4, (edge - vp.y) * 0.35));
+                    if (dy === 0)
+                        return;
+                    var before = plainFlick.contentY;
+                    plainFlick.scrollPlainBy(dy);
+                    if (plainFlick.contentY === before)
+                        return;
+                    var tp = plainText.mapFromItem(null, scene.x, scene.y);
+                    var cx = Math.max(0, Math.min(plainText.width, tp.x));
+                    var cy = Math.max(0, Math.min(plainText.height, tp.y));
+                    plainText.moveCursorSelection(plainText.positionAt(cx, cy), TextEdit.SelectCharacters);
+                }
+            }
+
+            SelectableText {
                 id: plainText
-                x: Theme.lg
-                y: headerBlock.height + Theme.lg
-                width: plainFlick.width - Theme.lg * 2
+                x: 0
+                y: headerBlock.height
+                width: plainFlick.width
+                height: Math.max(implicitHeight, plainFlick.height - headerBlock.height)
+                leftPadding: Theme.lg
+                rightPadding: Theme.lg
+                topPadding: Theme.lg
+                bottomPadding: Theme.lg
+                copyAllWhenUnselected: false
                 text: root.plainBody
-                textFormat: TextEdit.PlainText
-                wrapMode: TextEdit.Wrap
-                readOnly: true
-                selectByMouse: true
                 color: Theme.text
                 font.pixelSize: root.readerFont === "small" ? Theme.fontSmall : root.readerFont === "large" ? Theme.fontMedium
                                                                                                               + 3 : Theme.fontBase
                                                                                                               + 1
+
+                PointHandler {
+                    id: plainDragObserver
+                    acceptedButtons: Qt.LeftButton
+                    target: null
+                    grabPermissions: PointerHandler.TakeOverForbidden
+                }
             }
         }
 
@@ -483,20 +555,20 @@ Rectangle {
                             spacing: Theme.sm
                             IconButton {
                                 visible: root.showBack
+                                Layout.alignment: Qt.AlignTop
                                 text: Icons.arrowBack
                                 iconFont: true
                                 tooltip: qsTr("Back to the list")
                                 onClicked: root.backRequested()
                             }
-                            Label {
+                            SelectableText {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.message ? root.message.subject : ""
                                 color: Theme.text
                                 font.pixelSize: Theme.fontTitle
                                 font.bold: true
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 3
-                                elide: Text.ElideRight
+                                wrapMode: TextEdit.Wrap
                             }
                         }
 
@@ -508,6 +580,7 @@ Rectangle {
                             spacing: Theme.md
 
                             Avatar {
+                                Layout.alignment: Qt.AlignTop
                                 implicitWidth: Math.round(36 * Theme.uiScale)
                                 implicitHeight: Math.round(36 * Theme.uiScale)
                                 badge: root.message
@@ -515,19 +588,21 @@ Rectangle {
 
                             ColumnLayout {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 spacing: 0
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: Theme.sm
-                                    Label {
+                                    SelectableText {
                                         text: root.sender.name
                                         color: Theme.text
                                         font.pixelSize: Theme.fontBase
                                         font.bold: true
-                                        elide: Text.ElideRight
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
                                     }
                                     Label {
+                                        Layout.alignment: Qt.AlignTop
                                         // `date_key` names the one case whose text is
                                         // a word; mailcore cannot translate it itself
                                         // (see feed::ShortDate).
@@ -538,13 +613,14 @@ Rectangle {
                                         font.pixelSize: Theme.fontSmall
                                     }
                                 }
-                                Label {
+                                SelectableText {
                                     visible: root.sender.addr !== "" && root.sender.addr !== root.sender.name
                                     text: root.sender.addr
                                     color: Theme.textMuted
                                     font.pixelSize: Theme.fontSmall
-                                    elide: Text.ElideRight
+                                    wrapMode: TextEdit.WrapAnywhere
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                 }
                                 Label {
                                     visible: !root.headerExpanded && root.toLine !== ""
@@ -556,13 +632,13 @@ Rectangle {
                                 }
                                 // A differing Reply-To is shown inline (not just in
                                 // the Headers dialog): replies go there, not to From.
-                                Label {
+                                SelectableText {
                                     visible: root.replyToDiffers
                                     text: qsTr("Replies go to %1, not to the sender").arg(root.replyToAddr)
                                     color: Theme.danger
                                     font.pixelSize: Theme.fontSmall
-                                    elide: Text.ElideRight
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                 }
                             }
 
@@ -585,71 +661,76 @@ Rectangle {
                             rowSpacing: Theme.xs
 
                             Label {
+                                Layout.alignment: Qt.AlignTop
                                 text: qsTr("From")
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                             }
-                            Label {
+                            SelectableText {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.headersInfo.from || root.sender.addr
                                 color: Theme.text
                                 font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.WrapAnywhere
-                                textFormat: Text.PlainText
+                                wrapMode: TextEdit.WrapAnywhere
                             }
                             Label {
+                                Layout.alignment: Qt.AlignTop
                                 text: qsTr("To")
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                             }
-                            Label {
+                            SelectableText {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.toLine
                                 color: Theme.text
                                 font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.WrapAnywhere
-                                textFormat: Text.PlainText
+                                wrapMode: TextEdit.WrapAnywhere
                             }
                             Label {
+                                Layout.alignment: Qt.AlignTop
                                 text: qsTr("Cc")
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                                 visible: root.ccLine !== ""
                             }
-                            Label {
+                            SelectableText {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.ccLine
                                 color: Theme.text
                                 font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.WrapAnywhere
-                                textFormat: Text.PlainText
+                                wrapMode: TextEdit.WrapAnywhere
                                 visible: text !== ""
                             }
                             Label {
+                                Layout.alignment: Qt.AlignTop
                                 text: qsTr("Date")
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                             }
-                            Label {
+                            SelectableText {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.fullDate
                                 color: Theme.text
                                 font.pixelSize: Theme.fontSmall
-                                textFormat: Text.PlainText
                             }
                             Label {
+                                Layout.alignment: Qt.AlignTop
                                 text: qsTr("Reply-To")
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontSmall
                                 visible: (root.headersInfo.reply_to || "") !== ""
                             }
-                            Label {
+                            SelectableText {
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.headersInfo.reply_to || ""
                                 color: root.replyToDiffers ? Theme.danger : Theme.text
                                 font.pixelSize: Theme.fontSmall
-                                wrapMode: Text.WrapAnywhere
-                                textFormat: Text.PlainText
+                                wrapMode: TextEdit.WrapAnywhere
                                 visible: (root.headersInfo.reply_to || "") !== ""
                             }
                         }
@@ -1327,99 +1408,106 @@ Rectangle {
                     rowSpacing: Theme.xs
 
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("From")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.headersInfo.from || ""
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.WrapAnywhere
-                        textFormat: Text.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
                     }
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("To")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.joinAddrs(root.headersInfo.to)
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.WrapAnywhere
-                        textFormat: Text.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
                     }
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("Cc")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         visible: root.joinAddrs(root.headersInfo.cc) !== ""
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.joinAddrs(root.headersInfo.cc)
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.WrapAnywhere
-                        textFormat: Text.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
                         visible: text !== ""
                     }
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("Date")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.headersInfo.date || ""
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        textFormat: Text.PlainText
                     }
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("Subject")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.headersInfo.subject || ""
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
+                        wrapMode: TextEdit.Wrap
                     }
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("Message-ID")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         visible: (root.headersInfo.message_id || "") !== ""
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.headersInfo.message_id || ""
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.WrapAnywhere
-                        textFormat: Text.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
                         visible: text !== ""
                     }
                     Label {
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("Reply-To")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         visible: (root.headersInfo.reply_to || "") !== ""
                     }
-                    Label {
+                    SelectableText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.headersInfo.reply_to || ""
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.WrapAnywhere
-                        textFormat: Text.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
                         visible: text !== ""
                     }
                 }

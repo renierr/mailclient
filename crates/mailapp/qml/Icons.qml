@@ -31,6 +31,7 @@ QtObject {
     readonly property string closeFullscreen: "\uf1cf"
     readonly property string checkCircle: "\ue86c"
     readonly property string contacts: "\ue0ba"
+    readonly property string contentCopy: "\ue14d"
     // `delete` alone is an ECMAScript reserved word and cannot be a
     // property name; the trash-can icon lives under `trash`.
     readonly property string trash: "\ue872"
