@@ -156,8 +156,7 @@ fun ListScreen(
             RowAction.Trash -> if (state.rowDeletePrompt(m).ask) rowTrash = m else state.rowTrash(m)
             RowAction.Purge -> rowPurge = m
             RowAction.Similar -> state.findSimilar(state.rowFolderId(m), m.uid)
-            RowAction.SaveEml -> emlSaver(state.rowFolderId(m), m.uid, true)
-            RowAction.SaveEmlNoAttachments -> emlSaver(state.rowFolderId(m), m.uid, false)
+            RowAction.SaveEml -> emlSaver(state.rowFolderId(m), m.uid)
         }
     }
 

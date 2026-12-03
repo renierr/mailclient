@@ -47,22 +47,61 @@ pub fn safe_eml_filename(subject: Option<&str>, uid: u32) -> String {
     }
 }
 
-/// Controls what [`prepare_with_options`], [`assemble_eml_with_options`], and
-/// [`export_eml_to_with_options`] include in an exported `.eml` file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ExportOptions {
-    /// Include regular file attachments (`true` by default). When `false`,
-    /// regular attachments are omitted and only already-cached inline body
-    /// images are kept, so the export works offline without downloading files.
-    pub include_attachments: bool,
+/// Which attachment parts to include when exporting a message as `.eml`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ExportMode {
+    /// Full message: body, inline images, and all file attachments.
+    #[default]
+    All,
+    /// Body and inline (`cid:`) images only; regular file attachments omitted.
+    InlineOnly,
+    /// Message text/HTML body only; all file attachments and inline images omitted.
+    None,
 }
 
-impl Default for ExportOptions {
-    fn default() -> Self {
-        Self {
-            include_attachments: true,
+impl ExportMode {
+    /// Parse the wire name used by the Qt and Android adapters (`"all"`,
+    /// `"inline_only"`, `"none"`). Unknown values fall back to [`Self::All`].
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "inline_only" | "inline" => Self::InlineOnly,
+            "none" | "no_attachments" | "body_only" => Self::None,
+            _ => Self::All,
         }
     }
+}
+
+/// Controls what [`prepare_with_options`], [`assemble_eml_with_options`], and
+/// [`export_eml_to_with_options`] include in an exported `.eml` file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExportOptions {
+    pub mode: ExportMode,
+}
+
+impl ExportOptions {
+    pub const fn new(mode: ExportMode) -> Self {
+        Self { mode }
+    }
+}
+
+fn inline_cid(a: &Attachment) -> Option<&str> {
+    if !a.is_inline {
+        return None;
+    }
+    a.content_id
+        .as_deref()
+        .map(|c| c.trim().trim_matches(['<', '>']))
+        .filter(|c| !c.is_empty())
+}
+
+fn missing_inline_count(db: &Db, message_id: i64) -> Result<usize> {
+    let mut n = 0;
+    for a in messages::list_attachments(db, message_id)? {
+        if inline_cid(&a).is_some() && !messages::attachment_has_data(db, a.id)? {
+            n += 1;
+        }
+    }
+    Ok(n)
 }
 
 /// How many files (inline parts included) [`prepare`] still has to
@@ -71,8 +110,8 @@ pub fn missing(db: &Db, folder_id: i64, uid: u32) -> std::result::Result<usize, 
     missing_with_options(db, folder_id, uid, ExportOptions::default())
 }
 
-/// Like [`missing`], honouring [`ExportOptions`]. Exporting without
-/// attachments never needs a network download.
+/// Like [`missing`], honouring [`ExportOptions`]. Exporting with
+/// [`ExportMode::None`] never needs a network download.
 pub fn missing_with_options(
     db: &Db,
     folder_id: i64,
@@ -80,10 +119,13 @@ pub fn missing_with_options(
     options: ExportOptions,
 ) -> std::result::Result<usize, String> {
     let m = messages::get_by_uid(db, folder_id, uid).map_err(|e| e.to_string())?;
-    if !options.include_attachments {
-        return Ok(0);
+    match options.mode {
+        ExportMode::All => {
+            crate::sync::attachments::missing_count(db, m.id, true).map_err(|e| e.to_string())
+        }
+        ExportMode::InlineOnly => missing_inline_count(db, m.id).map_err(|e| e.to_string()),
+        ExportMode::None => Ok(0),
     }
-    crate::sync::attachments::missing_count(db, m.id, true).map_err(|e| e.to_string())
 }
 
 /// Download whatever attachment bytes (inline parts included) the message
@@ -93,8 +135,8 @@ pub async fn prepare(db: &Db, folder_id: i64, uid: u32) -> std::result::Result<(
     prepare_with_options(db, folder_id, uid, ExportOptions::default()).await
 }
 
-/// Like [`prepare`], honouring [`ExportOptions`]. Exporting without
-/// attachments is a local no-op (after confirming the message exists).
+/// Like [`prepare`], honouring [`ExportOptions`]. Exporting with
+/// [`ExportMode::None`] is a local no-op (after confirming the message exists).
 pub async fn prepare_with_options(
     db: &Db,
     folder_id: i64,
@@ -102,11 +144,19 @@ pub async fn prepare_with_options(
     options: ExportOptions,
 ) -> std::result::Result<(), String> {
     let m = messages::get_by_uid(db, folder_id, uid).map_err(|e| e.to_string())?;
-    if !options.include_attachments {
-        return Ok(());
+    match options.mode {
+        ExportMode::All => {
+            crate::sync::attachments::ensure_cached(db, m.id, true).await?;
+            Ok(())
+        }
+        ExportMode::InlineOnly => {
+            if missing_inline_count(db, m.id).map_err(|e| e.to_string())? > 0 {
+                crate::sync::attachments::download(db, m.id).await?;
+            }
+            Ok(())
+        }
+        ExportMode::None => Ok(()),
     }
-    crate::sync::attachments::ensure_cached(db, m.id, true).await?;
-    Ok(())
 }
 
 /// Export a message to a file path or directory (which receives the
@@ -156,7 +206,10 @@ pub fn assemble_eml_with_options(
     options: ExportOptions,
 ) -> Result<Vec<u8>> {
     let m = messages::get_by_uid(db, folder_id, uid)?;
-    let files = messages::list_attachments_with_data(db, m.id)?;
+    let files = match options.mode {
+        ExportMode::None => Vec::new(),
+        ExportMode::All | ExportMode::InlineOnly => messages::list_attachments_with_data(db, m.id)?,
+    };
     assemble_message_eml_with_options(&m, &files, options)
 }
 
@@ -174,37 +227,32 @@ pub fn assemble_message_eml_with_options(
     let mut inlines = Vec::new();
     let mut attached = Vec::new();
     let mut missing = 0;
-    for a in files {
-        let cid = a
-            .content_id
-            .as_deref()
-            .map(|c| c.trim().trim_matches(['<', '>']))
-            .filter(|c| !c.is_empty());
-        let is_inline_part = cid.is_some() && a.is_inline;
-        if !options.include_attachments && !is_inline_part {
-            continue;
-        }
-        let Some(bytes) = attachment_bytes(a)? else {
-            if options.include_attachments {
-                missing += 1;
+    if options.mode != ExportMode::None {
+        for a in files {
+            let cid = inline_cid(a);
+            if options.mode == ExportMode::InlineOnly && cid.is_none() {
+                continue;
             }
-            continue;
-        };
-        let mime = a
-            .mime_type
-            .clone()
-            .unwrap_or_else(|| "application/octet-stream".into());
-        match cid {
-            Some(cid) if a.is_inline => inlines.push(InlinePart {
-                cid: cid.to_string(),
-                mime,
-                bytes,
-            }),
-            _ => attached.push((
-                a.filename.clone().unwrap_or_else(|| "attachment".into()),
-                mime,
-                bytes,
-            )),
+            let Some(bytes) = attachment_bytes(a)? else {
+                missing += 1;
+                continue;
+            };
+            let mime = a
+                .mime_type
+                .clone()
+                .unwrap_or_else(|| "application/octet-stream".into());
+            match cid {
+                Some(cid) => inlines.push(InlinePart {
+                    cid: cid.to_string(),
+                    mime,
+                    bytes,
+                }),
+                None => attached.push((
+                    a.filename.clone().unwrap_or_else(|| "attachment".into()),
+                    mime,
+                    bytes,
+                )),
+            }
         }
     }
     if missing > 0 {

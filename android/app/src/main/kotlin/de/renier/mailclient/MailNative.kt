@@ -171,12 +171,11 @@ object MailNative {
     // Filesystem-safe `.eml` name for one message.
     @JvmStatic external fun suggestedEmlName(folderId: Long, uid: Int): String
 
-    // "Export" as one core job (like Qt): the message's missing files
-    // download under `export:<folderId>:<uid>`; once it finishes,
-    // assembleEml builds the file locally (fails while bytes are missing when
-    // includeAttachments is true; omits regular attachments when false).
-    @JvmStatic external fun exportFetch(folderId: Long, uid: Int)
-    @JvmStatic external fun assembleEml(folderId: Long, uid: Int, includeAttachments: Boolean): ByteArray
+    // "Export" as one core job (like Qt): `mode` is "all", "inline_only", or
+    // "none". exportFetch downloads missing parts for the chosen mode under
+    // `export:<folderId>:<uid>`; assembleEml builds the file locally.
+    @JvmStatic external fun exportFetch(folderId: Long, uid: Int, mode: String)
+    @JvmStatic external fun assembleEml(folderId: Long, uid: Int, mode: String): ByteArray
 
     // Step 0a shell reads: accounts, folder navigation, outbox pill.
     // JSON or plain strings across, ids back as strings.

@@ -169,7 +169,6 @@ Rectangle {
     property string menuFolderPath: ""
     property bool menuStarred: false
     property bool menuUnread: false
-    property bool menuHasAttachments: false
     property var menuCombined: ({})
 
     function combinedTarget(m) {
@@ -1001,6 +1000,7 @@ Rectangle {
             clip: true
             model: filtered
             boundsBehavior: Flickable.StopAtBounds
+            cacheBuffer: Math.round(900 * Theme.uiScale)
             onContentYChanged: root.requestRememberScroll()
             // Account-wide hits live in many folders: one header per folder.
             section.property: root.searching && root.searchFolder === "" ? "folder" : ""
@@ -1024,7 +1024,9 @@ Rectangle {
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
             }
-            ScrollWheel {}
+            ScrollWheel {
+                wheelStep: 240
+            }
 
             delegate: Item {
                 id: row
@@ -1175,7 +1177,6 @@ Rectangle {
                             root.menuFolderPath = row.model.folder !== undefined ? row.model.folder : root.folderName;
                             root.menuStarred = row.model.starred;
                             root.menuUnread = row.model.unread;
-                            root.menuHasAttachments = row.model.has_attachments === true;
                             root.menuCombined = root.combinedTarget(row.model);
                             rowMenu.popup();
                         } else if (root.combined) {
@@ -1377,7 +1378,6 @@ Rectangle {
                                                                                            root.folderName;
                                     root.menuStarred = row.model.starred;
                                     root.menuUnread = row.model.unread;
-                                    root.menuHasAttachments = row.model.has_attachments === true;
                                     root.menuCombined = root.combinedTarget(row.model);
                                     rowMenu.popup();
                                 }
@@ -1527,17 +1527,25 @@ Rectangle {
             label: qsTr("Find similar")
             onTriggered: root.combined ? root.combinedMenuAction("similar") : root.emitLater2(root.findSimilarRequested, root.menuFolderPath, root.menuUid)
         }
-        AppMenuItem {
-            glyph: Icons.fileDownload
-            label: root.menuHasAttachments ? qsTr("Save as .eml (with attachments)…") : qsTr("Save as .eml…")
-            onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, true)
-        }
-        AppMenuItem {
-            visible: root.menuHasAttachments
-            height: visible ? implicitHeight : 0
-            glyph: Icons.fileDownload
-            label: qsTr("Save as .eml (without attachments)…")
-            onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, false)
+        AppMenu {
+            title: qsTr("Save as .eml")
+            icon.name: Icons.fileDownload
+
+            AppMenuItem {
+                glyph: Icons.attachFile
+                label: qsTr("Everything (all attachments)…")
+                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, "all")
+            }
+            AppMenuItem {
+                glyph: Icons.image
+                label: qsTr("Inline images only…")
+                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, "inline_only")
+            }
+            AppMenuItem {
+                glyph: Icons.block
+                label: qsTr("Without any attachments…")
+                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, "none")
+            }
         }
         AppMenuItem {
             visible: !root.menuDeletePermanent

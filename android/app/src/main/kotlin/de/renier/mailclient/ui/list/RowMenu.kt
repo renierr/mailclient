@@ -21,7 +21,7 @@ import de.renier.mailclient.R
 import de.renier.mailclient.ui.state.MessageRow
 
 /** What a row's ⋮ menu can do; Qt's and Flutter's row actions. */
-enum class RowAction { Read, Star, Archive, Move, Trash, Purge, Similar, SaveEml, SaveEmlNoAttachments }
+enum class RowAction { Read, Star, Archive, Move, Trash, Purge, Similar, SaveEml }
 
 /**
  * A row's ⋮ button and its menu. Small, on the subject line under the date:
@@ -55,15 +55,7 @@ fun RowMenuButton(m: MessageRow, permanent: Boolean, onAction: (RowAction) -> Un
             Item("Delete permanently…", R.drawable.ic_delete_forever) { pick(RowAction.Purge) }
             HorizontalDivider()
             Item("Find similar", R.drawable.ic_search) { pick(RowAction.Similar) }
-            Item(
-                if (m.hasAttachments) "Save as .eml (with attachments)…" else "Save as .eml…",
-                R.drawable.ic_download,
-            ) { pick(RowAction.SaveEml) }
-            if (m.hasAttachments) {
-                Item("Save as .eml (without attachments)…", R.drawable.ic_download) {
-                    pick(RowAction.SaveEmlNoAttachments)
-                }
-            }
+            Item("Save as .eml…", R.drawable.ic_download) { pick(RowAction.SaveEml) }
         }
     }
 }

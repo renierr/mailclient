@@ -496,7 +496,7 @@ fn assemble_eml_refuses_uncached_db_attachment() {
 }
 
 #[test]
-fn export_without_attachments_omits_files_and_needs_no_download() {
+fn export_modes_control_regular_and_inline_parts() {
     let (db, acc_id, folder_id) = make_test_db();
     let id = messages::upsert(
         &db,
@@ -506,7 +506,7 @@ fn export_without_attachments_omits_files_and_needs_no_download() {
             uid: 107,
             message_id_header: Some("msg-107@example.com".into()),
             thread_id: None,
-            subject: Some("Slim Export".into()),
+            subject: Some("Three Modes".into()),
             from_addr: Some("sender@example.com".into()),
             from_name: None,
             to_addrs: vec!["me@example.com".into()],
@@ -567,35 +567,49 @@ fn export_without_attachments_omits_files_and_needs_no_download() {
         },
     )
     .unwrap();
-    messages::add_attachment(
-        &db,
-        id,
-        &crate::models::NewAttachment {
-            filename: Some("huge-inline.png".into()),
-            mime_type: Some("image/png".into()),
-            content_id: Some("<huge@example.com>".into()),
-            size: 9_000_000,
-            data: None,
-            is_inline: true,
-        },
-    )
-    .unwrap();
 
-    let no_att = ExportOptions {
-        include_attachments: false,
-    };
-    assert_eq!(missing_with_options(&db, folder_id, 107, no_att), Ok(0));
-    let bytes = assemble_eml_with_options(&db, folder_id, 107, no_att).unwrap();
-    let parsed = mail_parser::MessageParser::default().parse(&bytes).unwrap();
-    assert_eq!(parsed.subject(), Some("Slim Export"));
-    assert!(parsed.body_text(0).unwrap().contains("Body text"));
-    let names: Vec<_> = parsed
+    // All: needs big.zip downloaded (1 missing).
+    assert_eq!(
+        missing_with_options(&db, folder_id, 107, ExportOptions::new(ExportMode::All)),
+        Ok(1)
+    );
+
+    // InlineOnly: logo.png is cached, regular files ignored -> 0 missing, keeps logo, drops files.
+    let inline_opts = ExportOptions::new(ExportMode::InlineOnly);
+    assert_eq!(
+        missing_with_options(&db, folder_id, 107, inline_opts),
+        Ok(0)
+    );
+    let inline_bytes = assemble_eml_with_options(&db, folder_id, 107, inline_opts).unwrap();
+    let inline_parsed = mail_parser::MessageParser::default()
+        .parse(&inline_bytes)
+        .unwrap();
+    let inline_names: Vec<_> = inline_parsed
         .attachments()
         .filter_map(|a| a.attachment_name())
         .collect();
-    assert!(!names.contains(&"big.zip"), "{names:?}");
-    assert!(!names.contains(&"cached.pdf"), "{names:?}");
-    let raw_lower = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
-    assert!(raw_lower.contains("content-id: <logo@example.com>"));
-    assert!(!raw_lower.contains("huge@example.com"));
+    assert!(!inline_names.contains(&"big.zip"), "{inline_names:?}");
+    assert!(!inline_names.contains(&"cached.pdf"), "{inline_names:?}");
+    let inline_lower = String::from_utf8_lossy(&inline_bytes).to_ascii_lowercase();
+    assert!(inline_lower.contains("content-id: <logo@example.com>"));
+
+    // None: drops both regular files and inline images; never needs network.
+    let none_opts = ExportOptions::new(ExportMode::None);
+    assert_eq!(missing_with_options(&db, folder_id, 107, none_opts), Ok(0));
+    let none_bytes = assemble_eml_with_options(&db, folder_id, 107, none_opts).unwrap();
+    let none_parsed = mail_parser::MessageParser::default()
+        .parse(&none_bytes)
+        .unwrap();
+    assert_eq!(none_parsed.subject(), Some("Three Modes"));
+    assert!(none_parsed.body_text(0).unwrap().contains("Body text"));
+    assert_eq!(none_parsed.attachments().count(), 0);
+    let none_lower = String::from_utf8_lossy(&none_bytes).to_ascii_lowercase();
+    assert!(!none_lower.contains("content-id: <logo@example.com>"));
+    assert!(!none_lower.contains("multipart/related"));
+
+    // Wire-name parser covers all three variants and falls back safely.
+    assert_eq!(ExportMode::parse("all"), ExportMode::All);
+    assert_eq!(ExportMode::parse("inline_only"), ExportMode::InlineOnly);
+    assert_eq!(ExportMode::parse("none"), ExportMode::None);
+    assert_eq!(ExportMode::parse("unknown"), ExportMode::All);
 }

@@ -1127,17 +1127,25 @@ Rectangle {
             label: qsTr("Find similar")
             onTriggered: root.findSimilarRequested()
         }
-        AppMenuItem {
-            glyph: Icons.fileDownload
-            label: root.message && root.message.has_attachments === true ? qsTr("Save as .eml (with attachments)…") : qsTr("Save as .eml…")
-            onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, true)
-        }
-        AppMenuItem {
-            visible: root.message && root.message.has_attachments === true
-            height: visible ? implicitHeight : 0
-            glyph: Icons.fileDownload
-            label: qsTr("Save as .eml (without attachments)…")
-            onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, false)
+        AppMenu {
+            title: qsTr("Save as .eml")
+            icon.name: Icons.fileDownload
+
+            AppMenuItem {
+                glyph: Icons.attachFile
+                label: qsTr("Everything (all attachments)…")
+                onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, "all")
+            }
+            AppMenuItem {
+                glyph: Icons.image
+                label: qsTr("Inline images only…")
+                onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, "inline_only")
+            }
+            AppMenuItem {
+                glyph: Icons.block
+                label: qsTr("Without any attachments…")
+                onTriggered: exportEmlDialog.openFor(root.folderPath, root.messageUid, undefined, "none")
+            }
         }
         MenuSeparator {}
         AppMenuItem {

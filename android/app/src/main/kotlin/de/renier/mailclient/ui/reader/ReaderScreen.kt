@@ -434,15 +434,14 @@ fun ReaderScreen(
                                 expanded = menu,
                                 onDismiss = { menu = false },
                                 showRemote = m.optBoolean("has_remote_images") && !allowRemote,
-                                hasAttachments = m.optBoolean("has_attachments"),
                                 onMove = { dialog = ReaderDialog.Move },
                                 onSimilar = {
                                     state.findSimilar(folderId, uid)
                                     onShowSimilar()
                                 },
                                 onRemote = { remoteOnce = true },
-                                onSaveEml = { includeAttachments ->
-                                    emlSaver(folderId, uid, includeAttachments)
+                                onSaveEml = {
+                                    emlSaver(folderId, uid)
                                 },
                                 onHeaders = {
                                     bg {
@@ -575,11 +574,10 @@ private fun ReaderMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     showRemote: Boolean,
-    hasAttachments: Boolean,
     onMove: () -> Unit,
     onSimilar: () -> Unit,
     onRemote: () -> Unit,
-    onSaveEml: (Boolean) -> Unit,
+    onSaveEml: () -> Unit,
     onHeaders: () -> Unit,
     onPurge: () -> Unit,
 ) {
@@ -596,13 +594,7 @@ private fun ReaderMenu(
         item("Move to…", R.drawable.ic_folder, onMove)
         item("Find similar", R.drawable.ic_search, onSimilar)
         if (showRemote) item("Show remote images", R.drawable.ic_image, onRemote)
-        item(
-            if (hasAttachments) "Save as .eml (with attachments)…" else "Save as .eml…",
-            R.drawable.ic_save,
-        ) { onSaveEml(true) }
-        if (hasAttachments) {
-            item("Save as .eml (without attachments)…", R.drawable.ic_save) { onSaveEml(false) }
-        }
+        item("Save as .eml…", R.drawable.ic_save, onSaveEml)
         item("Show headers", R.drawable.ic_info, onHeaders)
         item("Delete permanently…", R.drawable.ic_delete_forever, onPurge)
     }

@@ -522,8 +522,8 @@ pub mod qobject {
         fn download_inline_images(self: Pin<&mut Self>, folder_id: i64, uid: i32) -> QString;
 
         /// Export one message as a standard RFC 5322 .eml file at `path`.
-        /// When `include_attachments` is true, downloads missing attachments
-        /// first; when false, omits regular attachments and runs locally.
+        /// `mode` is `"all"` (body + inline + attachments), `"inline_only"`
+        /// (body + inline images), or `"none"` (body only, local/offline).
         /// `folder_path` names the message's folder in `account_id`.
         #[qinvokable]
         fn export_message(
@@ -532,7 +532,7 @@ pub mod qobject {
             folder_path: &QString,
             uid: i32,
             path: &QString,
-            include_attachments: bool,
+            mode: &QString,
         ) -> QString;
 
         /// Suggested filename for exporting a message as .eml

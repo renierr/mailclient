@@ -99,8 +99,7 @@ fun CombinedInbox(state: MailState, onOpen: (MessageRow) -> Unit) {
             RowAction.Trash -> trash(row)
             RowAction.Purge -> purging = row
             RowAction.Similar -> state.openCombinedMessage(row) { _, folder, uid -> state.findSimilar(folder, uid) }
-            RowAction.SaveEml -> saver(row.folderId, row.uid, true)
-            RowAction.SaveEmlNoAttachments -> saver(row.folderId, row.uid, false)
+            RowAction.SaveEml -> saver(row.folderId, row.uid)
         }
     }
 

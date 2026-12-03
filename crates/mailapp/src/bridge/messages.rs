@@ -545,16 +545,16 @@ impl qobject::Bridge {
         folder_path: &QString,
         uid: i32,
         path: &QString,
-        include_attachments: bool,
+        mode: &QString,
     ) -> QString {
         let folder_id = shared_db()
             .ok()
             .and_then(|db| folder_for_path(db, account_id, folder_path))
             .filter(|_| uid >= 0);
         let path = path.to_string();
-        let options = mailcore::export::ExportOptions {
-            include_attachments,
-        };
+        let options = mailcore::export::ExportOptions::new(mailcore::export::ExportMode::parse(
+            &mode.to_string(),
+        ));
         spawn_job(self, "Export", move |db, progress| async move {
             let folder_id = folder_id.ok_or_else(|| "unknown message".to_string())?;
             if mailcore::export::missing_with_options(db, folder_id, uid as u32, options)

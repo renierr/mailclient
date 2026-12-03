@@ -6,14 +6,31 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import de.renier.mailclient.MailNative
+import de.renier.mailclient.R
 import de.renier.mailclient.ui.state.MailState
 import de.renier.mailclient.ui.state.isAlreadyRunning
 import kotlinx.coroutines.Dispatchers
@@ -41,24 +58,31 @@ fun writeBytes(context: Context, uri: Uri, bytes: ByteArray) {
 
 private const val EXPORT_WAIT_MS = 120_000L
 
+/** The three `.eml` export variants, matching `mailcore::export::ExportMode`. */
+enum class EmlExportMode(val wire: String, val label: String, val icon: Int) {
+    All("all", "Everything (all attachments)", R.drawable.ic_attach),
+    InlineOnly("inline_only", "Inline images only", R.drawable.ic_image),
+    None("none", "Without any attachments", R.drawable.ic_mail),
+}
+
 /**
- * Save one RFC822 message through the SAF picker. When [includeAttachments] is
- * true, missing files download in the core's queued "Export" job (status line
- * and busy state like any job, the same as Qt); when false, regular
- * attachments are omitted and assembly runs locally without network access.
- * Once ready, the bytes and the core's suggested file name are read locally
- * and the picked document is written. `onSaved` / `onFailed` run on the main
- * thread.
+ * Save one RFC822 message through the SAF picker, offering the three export
+ * modes (everything, inline images only, without any attachments) in a compact
+ * chooser dialog. Missing parts for the chosen mode download in the core's
+ * queued "Export" job; `EmlExportMode.None` runs completely locally. `onSaved`
+ * and `onFailed` run on the main thread.
  */
 @Composable
 fun rememberEmlSaver(
     state: MailState,
     onSaved: () -> Unit,
     onFailed: (String) -> Unit,
-): (folderId: Long, uid: Int, includeAttachments: Boolean) -> Unit {
+): (folderId: Long, uid: Int) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<ByteArray?>(null) }
+    var choosingFor by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+
     val picker = rememberLauncherForActivityResult(CreateTypedDocument()) { uri ->
         val bytes = pending
         pending = null
@@ -72,13 +96,14 @@ fun rememberEmlSaver(
             }
         }
     }
-    return { folderId, uid, includeAttachments ->
+
+    fun runExport(folderId: Long, uid: Int, mode: EmlExportMode) {
         scope.launch {
-            if (includeAttachments) {
+            if (mode != EmlExportMode.None) {
                 val key = "export:$folderId:$uid"
                 val queue = {
                     MailNative.ensureInit(context)
-                    MailNative.exportFetch(folderId, uid)
+                    MailNative.exportFetch(folderId, uid, mode.wire)
                 }
                 val done = try {
                     state.awaitFinished(key, EXPORT_WAIT_MS, queue)
@@ -96,11 +121,11 @@ fun rememberEmlSaver(
                 }
             }
             // A timed-out wait still tries: the assembly refuses while
-            // files are missing.
+            // required parts are missing.
             val exported = withContext(Dispatchers.IO) {
                 runCatching {
                     MailNative.ensureInit(context)
-                    MailNative.assembleEml(folderId, uid, includeAttachments) to
+                    MailNative.assembleEml(folderId, uid, mode.wire) to
                         MailNative.suggestedEmlName(folderId, uid)
                 }
             }
@@ -111,5 +136,44 @@ fun rememberEmlSaver(
             pending = bytes
             picker.launch(name to "message/rfc822")
         }
+    }
+
+    choosingFor?.let { (folderId, uid) ->
+        AlertDialog(
+            onDismissRequest = { choosingFor = null },
+            title = { Text("Save as .eml") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (mode in EmlExportMode.entries) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    choosingFor = null
+                                    runExport(folderId, uid, mode)
+                                }
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painterResource(mode.icon),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(mode.label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { choosingFor = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    return { folderId, uid ->
+        choosingFor = folderId to uid
     }
 }

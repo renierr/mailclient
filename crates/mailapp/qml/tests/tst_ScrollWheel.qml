@@ -19,7 +19,7 @@ Item {
         height: 200
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: 40
+        model: 80
         delegate: Rectangle {
             required property int index
             width: listView.width
@@ -35,7 +35,9 @@ Item {
                 text: "Row " + parent.index
             }
         }
-        ScrollWheel {}
+        ScrollWheel {
+            id: listWheel
+        }
     }
 
     ScrollView {
@@ -60,6 +62,7 @@ Item {
         }
 
         ScrollWheel {
+            id: boxWheel
             flickable: scrollBox.contentItem as Flickable
         }
     }
@@ -86,6 +89,7 @@ Item {
         }
 
         ScrollWheel {
+            id: textWheel
             flickable: textScroll.contentItem as Flickable
         }
     }
@@ -94,27 +98,49 @@ Item {
         name: "ScrollWheel"
         when: windowShown
 
-        function init() {
-            listView.contentY = listView.originY;
-            var sf = scrollBox.contentItem as Flickable;
-            if (sf)
-                sf.contentY = sf.originY;
-            var tf = textScroll.contentItem as Flickable;
-            if (tf)
-                tf.contentY = tf.originY;
+        function resetWheel(w) {
+            w._wheelLastMs = 0;
+            w._wheelBoost = 1.0;
+            w._wheelDir = 0;
+            w._padVelocity = 0;
+            w._padLastMs = 0;
         }
 
-        function test_listview_wheel_scrolls_exact_step_without_double_scroll() {
+        function init() {
+            listView.cancelFlick();
+            listView.contentY = listView.originY;
+            resetWheel(listWheel);
+            var sf = scrollBox.contentItem as Flickable;
+            if (sf) {
+                sf.cancelFlick();
+                sf.contentY = sf.originY;
+            }
+            resetWheel(boxWheel);
+            var tf = textScroll.contentItem as Flickable;
+            if (tf) {
+                tf.cancelFlick();
+                tf.contentY = tf.originY;
+            }
+            resetWheel(textWheel);
+        }
+
+        function test_listview_single_notch_exact_step_without_double_scroll() {
+            var step = Math.round(listWheel.wheelStep * Theme.uiScale);
             compare(listView.contentY, 0);
             mouseWheel(listView, 60, 60, 0, -120);
-            compare(listView.contentY, Math.round(100 * Theme.uiScale));
-            // Wheel near bottom after scrolling deep into the list.
-            for (var i = 0; i < 8; i++)
-                mouseWheel(listView, 60, 180, 0, -120);
-            compare(listView.contentY, Math.round(900 * Theme.uiScale));
-            // Scroll back up cleanly.
-            mouseWheel(listView, 60, 180, 0, 120);
-            compare(listView.contentY, Math.round(800 * Theme.uiScale));
+            compare(listView.contentY, step);
+            // Reversing direction resets boost back to 1x.
+            mouseWheel(listView, 60, 60, 0, 120);
+            compare(listView.contentY, 0);
+        }
+
+        function test_listview_rapid_spin_accelerates() {
+            var step = Math.round(listWheel.wheelStep * Theme.uiScale);
+            mouseWheel(listView, 60, 60, 0, -120);
+            compare(listView.contentY, step);
+            // Immediate second notch in same direction boosts past 1x.
+            mouseWheel(listView, 60, 60, 0, -120);
+            verify(listView.contentY > step * 2, "rapid spin should accelerate: contentY=" + listView.contentY);
         }
 
         function test_listview_clamps_to_bounds() {
@@ -125,12 +151,19 @@ Item {
             compare(listView.contentY, listView.contentHeight - listView.height);
         }
 
+        function test_touchpad_kinetic_flick_glides_downward() {
+            compare(listView.contentY, 0);
+            listWheel.launchFlick(2400);
+            tryVerify(() => listView.contentY > 100, 500, "kinetic flick must advance contentY, got " + listView.contentY);
+            listView.cancelFlick();
+        }
+
         function test_scrollview_wheel_scrolls_exact_step() {
             var sf = scrollBox.contentItem as Flickable;
             verify(sf !== null);
             compare(sf.contentY, 0);
             mouseWheel(scrollBox, 60, 60, 0, -120);
-            compare(sf.contentY, Math.round(100 * Theme.uiScale));
+            compare(sf.contentY, Math.round(boxWheel.wheelStep * Theme.uiScale));
         }
 
         function test_textarea_scrollview_wheel_scrolls_exact_step() {
@@ -139,7 +172,7 @@ Item {
             verify(tf.contentHeight > textScroll.height);
             compare(tf.contentY, 0);
             mouseWheel(textScroll, 60, 50, 0, -120);
-            compare(tf.contentY, Math.round(100 * Theme.uiScale));
+            compare(tf.contentY, Math.round(textWheel.wheelStep * Theme.uiScale));
         }
     }
 }
