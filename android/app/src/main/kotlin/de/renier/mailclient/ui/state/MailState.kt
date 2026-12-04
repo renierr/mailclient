@@ -128,8 +128,10 @@ class MailState(internal val appContext: Context, internal val scope: CoroutineS
     // the shell then asks for the notification permission.
     var backgroundChecks by mutableStateOf(false)
         internal set
-    // Interface scale (ui_scale) and list density, applied by the shell.
+    // Interface scale (ui_scale), theme mode and list density, applied by the shell.
     var uiScale by mutableStateOf(1f)
+        internal set
+    var themeMode by mutableStateOf("system")
         internal set
     var compactList by mutableStateOf(false)
         internal set

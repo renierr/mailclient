@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +65,7 @@ import de.renier.mailclient.ui.state.deletePrompt
 import de.renier.mailclient.ui.state.findSimilar
 import de.renier.mailclient.ui.state.offerUndo
 import de.renier.mailclient.ui.state.visibleFolders
+import de.renier.mailclient.ui.theme.LocalDarkTheme
 import de.renier.mailclient.ui.theme.starColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -112,7 +112,7 @@ fun ReaderScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = state.readerPrefs
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDarkTheme.current
     val fontScale = LocalConfiguration.current.fontScale
 
     var msg by remember(folderId, uid) { mutableStateOf<JSONObject?>(null) }

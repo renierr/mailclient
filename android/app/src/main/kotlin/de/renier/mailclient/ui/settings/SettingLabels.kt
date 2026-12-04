@@ -9,6 +9,11 @@ package de.renier.mailclient.ui.settings
 object SettingLabels {
     fun of(key: String, value: String): String = when (key) {
         "ui_scale" -> "${((value.toDoubleOrNull() ?: 1.0) * 100).toInt()}%"
+        "theme_mode" -> when (value) {
+            "light" -> "Light"
+            "dark" -> "Dark"
+            else -> "Follow system"
+        }
         "reader_font_size" -> when (value) {
             "small" -> "Small"
             "large" -> "Large"

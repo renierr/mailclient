@@ -51,6 +51,25 @@ pub extern "system" fn Java_de_renier_mailclient_MailNative_settingChoicesJson<'
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// `MailNative.isDarkTheme(mode, systemDark)`: whether the UI renders dark
+/// (`mailcore::store::settings::is_dark_theme`).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_de_renier_mailclient_MailNative_isDarkTheme<'caller>(
+    mut unowned: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    mode: JString<'caller>,
+    system_dark: bool,
+) -> bool {
+    unowned
+        .with_env(|env| -> Result<bool> {
+            Ok(mailcore::store::settings::is_dark_theme(
+                &string(env, &mode)?,
+                system_dark,
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// `MailNative.quietTime(text)`: a typed time in picker parts —
 /// `{"hour","minute"}`, `""` when it does not read as one.
 #[unsafe(no_mangle)]

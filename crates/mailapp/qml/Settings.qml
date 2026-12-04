@@ -46,6 +46,7 @@ AppDialog {
     property string localLinkClick
     property string localStartView
     property real localUiScale: 1.0
+    property string localThemeMode: "system"
     property int localSyncInterval
     property bool localQuietEnabled
     property string localQuietStart
@@ -261,6 +262,8 @@ AppDialog {
         switch (key) {
         case "ui_scale":
             return qsTr("%1%").arg(Math.round(v * 100));
+        case "theme_mode":
+            return v === "light" ? qsTr("Light") : (v === "dark" ? qsTr("Dark") : qsTr("Follow system"));
         case "reader_font_size":
             return v === "small" ? qsTr("Small") : (v === "large" ? qsTr("Large") : qsTr("Normal"));
         case "message_sort_field":
@@ -459,6 +462,7 @@ AppDialog {
         root.localLinkClick = settingsBridge.link_click_action;
         root.localStartView = settingsBridge.start_view;
         root.localUiScale = settingsBridge.ui_scale;
+        root.localThemeMode = settingsBridge.theme_mode;
         root.localSyncInterval = settingsBridge.sync_interval_minutes;
         root.localQuietEnabled = settingsBridge.quiet_hours_enabled;
         root.localQuietStart = settingsBridge.quiet_hours_start;
@@ -655,6 +659,14 @@ AppDialog {
                         text: qsTr("INTERFACE")
                     }
 
+                    ChoiceRow {
+                        caption: qsTr("Theme")
+                        model: root.choiceLabels("theme_mode")
+                        currentIndex: root.choiceIndex("theme_mode", root.localThemeMode)
+                        onChosen: index => {
+                            root.localThemeMode = root.choiceValue("theme_mode", index);
+                        }
+                    }
                     ChoiceRow {
                         caption: qsTr("Interface scale")
                         model: root.choiceLabels("ui_scale")
@@ -1414,6 +1426,7 @@ AppDialog {
         settingsBridge.link_click_action = root.localLinkClick;
         settingsBridge.start_view = root.localStartView;
         settingsBridge.ui_scale = root.localUiScale;
+        settingsBridge.theme_mode = root.localThemeMode;
         settingsBridge.sync_interval_minutes = root.localSyncInterval;
         settingsBridge.quiet_hours_enabled = root.localQuietEnabled;
         settingsBridge.quiet_hours_start = root.localQuietStart;

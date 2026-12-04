@@ -300,6 +300,7 @@ private fun Offered(d: SettingsDraft, title: String, key: String, help: String? 
 
 @Composable
 private fun InterfaceSection(d: SettingsDraft) {
+    Offered(d, "Theme", "theme_mode")
     Offered(d, "Interface scale", "ui_scale")
     Offered(d, "Mail text size", "reader_font_size")
     Offered(

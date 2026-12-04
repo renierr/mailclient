@@ -92,6 +92,9 @@ pub const SCHEDULED_RECEIPT: &str = "scheduled_receipt";
 /// Interface scale factor (`1` = 100%, default). Snapped to the supported
 /// steps `1` | `1.1` | `1.25` | `1.5`; unknown values fall back to `1`.
 pub const UI_SCALE: &str = "ui_scale";
+/// Interface appearance mode: `system` (default, follow the desktop/OS
+/// preference) | `light` | `dark`. Unknown/empty values fall back to `system`.
+pub const THEME_MODE: &str = "theme_mode";
 /// Post a notification when a background check finds new mail (default:
 /// on). Off still syncs; only the alert is suppressed.
 pub const NOTIFICATIONS_ENABLED: &str = "notifications_enabled";
@@ -168,6 +171,7 @@ pub fn defaults(key: &str) -> Option<&'static str> {
         REQUEST_DSN => Some("0"),
         SCHEDULED_RECEIPT => Some("0"),
         UI_SCALE => Some("1"),
+        THEME_MODE => Some("system"),
         NOTIFICATIONS_ENABLED => Some("1"),
         NOTIFICATION_ACTION => Some("archive"),
         BACKGROUND_SCHEDULER => Some("workmanager"),
@@ -689,9 +693,62 @@ pub fn set_ui_scale(db: &Db, value: f32) -> Result<()> {
     )
 }
 
+/// Validated appearance mode: `system` | `light` | `dark`.
+#[must_use]
+pub fn normalize_theme_mode(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "light" => "light",
+        "dark" => "dark",
+        _ => "system",
+    }
+}
+
+/// Current appearance mode, resilient to unknown stored values.
+pub fn get_theme_mode(db: &Db) -> String {
+    match get(db, THEME_MODE) {
+        Ok(Some(v)) => normalize_theme_mode(&v).to_string(),
+        _ => defaults(THEME_MODE).unwrap_or("system").to_string(),
+    }
+}
+
+/// Whether the UI renders dark, given the preference (`system` | `light` |
+/// `dark`) and the platform's own dark preference.
+#[must_use]
+pub fn is_dark_theme(mode: &str, system_dark: bool) -> bool {
+    match normalize_theme_mode(mode) {
+        "dark" => true,
+        "light" => false,
+        _ => system_dark,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn theme_mode_defaults_to_system_and_resolves_dark_flag() {
+        assert_eq!(normalize_theme_mode(" DARK "), "dark");
+        assert_eq!(normalize_theme_mode("Light"), "light");
+        assert_eq!(normalize_theme_mode("system"), "system");
+        assert_eq!(normalize_theme_mode("bogus"), "system");
+        assert_eq!(normalize_theme_mode(""), "system");
+
+        assert!(is_dark_theme("system", true));
+        assert!(!is_dark_theme("system", false));
+        assert!(is_dark_theme("dark", false));
+        assert!(is_dark_theme("dark", true));
+        assert!(!is_dark_theme("light", true));
+        assert!(!is_dark_theme("light", false));
+        assert!(is_dark_theme("unknown", true));
+
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(get_theme_mode(&db), "system");
+        set(&db, THEME_MODE, "dark").unwrap();
+        assert_eq!(get_theme_mode(&db), "dark");
+        set(&db, THEME_MODE, "weird").unwrap();
+        assert_eq!(get_theme_mode(&db), "system");
+    }
 
     #[test]
     fn reader_text_scale_follows_the_size() {

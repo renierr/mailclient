@@ -13,8 +13,24 @@ import QtQuick
 QtObject {
     id: theme
 
-    // Follows the desktop's light/dark preference; falls back to light.
-    readonly property bool dark: Application.styleHints.colorScheme === Qt.Dark
+    // Platform palette (QGuiApplication::palette, unaffected by Main.qml's
+    // per-window palette override): used when the platform theme leaves
+    // Application.styleHints.colorScheme as Qt.Unknown (e.g. qtengine).
+    readonly property SystemPalette systemPalette: SystemPalette {
+        colorGroup: SystemPalette.Active
+    }
+
+    // Desktop light/dark preference: honour Qt's colorScheme when reported,
+    // else fall back to whether the platform window colour is darker than
+    // its text colour.
+    readonly property bool systemDark: Application.styleHints.colorScheme === Qt.Unknown ? systemPalette.window.hslLightness
+                                                                                           < systemPalette.windowText.hslLightness :
+                                                                                           Application.styleHints.colorScheme === Qt.Dark
+
+    // Active mode; Main.qml binds this through SettingsBridge so the
+    // Interface Theme preference applies live on Save. Defaults to
+    // `systemDark` for standalone QML tests without a bridge.
+    property bool dark: systemDark
 
     // Interface scale (Settings → Interface). Qt already applies the
     // compositor scale; this multiplies on top for users who want the app

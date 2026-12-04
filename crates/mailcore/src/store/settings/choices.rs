@@ -77,6 +77,7 @@ const TABLE: &[(&str, Kind, &[&str])] = &[
     (REQUEST_MDN, Kind::Flag, &[]),
     (REQUEST_DSN, Kind::Flag, &[]),
     (UI_SCALE, Kind::Real, &["1", "1.1", "1.25", "1.5"]),
+    (THEME_MODE, Kind::Text, &["system", "light", "dark"]),
     (NOTIFICATIONS_ENABLED, Kind::Flag, &[]),
     (NOTIFICATION_ACTION, Kind::Text, &["archive", "trash"]),
     (
@@ -151,6 +152,7 @@ mod tests {
                 READER_FONT_SIZE => normalize_reader_font(raw).into(),
                 LINK_CLICK_ACTION => normalize_link_click(raw).into(),
                 START_VIEW => normalize_start_view(raw).into(),
+                THEME_MODE => normalize_theme_mode(raw).into(),
                 BACKGROUND_SCHEDULER => normalize_background_scheduler(raw).into(),
                 NOTIFICATION_ACTION => normalize_notification_action(raw).into(),
                 MARK_READ_DELAY_SECS => normalize_delay_secs(raw.parse().unwrap()).to_string(),

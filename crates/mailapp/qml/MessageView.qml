@@ -123,6 +123,15 @@ Rectangle {
     onFitLayoutChanged: root.reloadHtml()
     onReaderFontChanged: root.reloadHtml()
 
+    // Uncolored HTML mails keep paintMode === "theme" in both modes, so
+    // flipping light/dark still needs a reload for the new sheet colours.
+    Connections {
+        target: Theme
+        function onDarkChanged() {
+            root.reloadHtml();
+        }
+    }
+
     // Coalesced: opening another mail changes several of the inputs above in
     // one go (uid, remote copy, consent, colours, body), and each used to
     // rebuild the page. `Qt.callLater` runs `loadShownHtml` once per event

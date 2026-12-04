@@ -129,12 +129,17 @@ ApplicationWindow {
         id: appSettings
     }
 
-    // Interface scale: the SettingsBridge owns the value, Theme owns the
-    // rendering — this keeps them in sync, live on every Save.
+    // Interface scale & theme: the SettingsBridge owns the saved values,
+    // Theme owns the rendering — these keep them in sync, live on every Save.
     Binding {
         target: Theme
         property: "uiScale"
         value: appSettings.ui_scale
+    }
+    Binding {
+        target: Theme
+        property: "dark"
+        value: appSettings.is_dark_theme(appSettings.theme_mode, Theme.systemDark)
     }
 
     ListModel {
@@ -1084,8 +1089,8 @@ ApplicationWindow {
     }
 
     Connections {
-        target: Application.styleHints
-        function onColorSchemeChanged() {
+        target: Theme
+        function onDarkChanged() {
             backend.apply_native_theme(Theme.dark);
         }
     }

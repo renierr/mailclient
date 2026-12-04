@@ -1,17 +1,23 @@
 package de.renier.mailclient.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import de.renier.mailclient.AppLock
+import de.renier.mailclient.MailNative
 import de.renier.mailclient.ui.lock.LockCover
 import de.renier.mailclient.ui.shell.MailShell
+import de.renier.mailclient.ui.state.MailState
 import de.renier.mailclient.ui.theme.MailTheme
 
 // Root: theme around the shell, and the app-lock cover over it. While the
@@ -19,7 +25,14 @@ import de.renier.mailclient.ui.theme.MailTheme
 // accessibility services and gets no hardware-key input.
 @Composable
 fun MailApp(openPayload: String?, onConsumeOpen: () -> Unit) {
-    MailTheme {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state = remember { MailState(context.applicationContext, scope) }
+    val systemDark = isSystemInDarkTheme()
+    val dark = remember(state.themeMode, systemDark) {
+        runCatching { MailNative.isDarkTheme(state.themeMode, systemDark) }.getOrDefault(systemDark)
+    }
+    MailTheme(dark = dark) {
         val covered = AppLock.locked != false
         Box(modifier = Modifier.fillMaxSize()) {
             Surface(
@@ -35,7 +48,7 @@ fun MailApp(openPayload: String?, onConsumeOpen: () -> Unit) {
                         },
                     ),
             ) {
-                MailShell(openPayload = openPayload, onConsumeOpen = onConsumeOpen)
+                MailShell(state = state, openPayload = openPayload, onConsumeOpen = onConsumeOpen)
             }
             LockCover()
         }

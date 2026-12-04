@@ -12,6 +12,7 @@ fun MailState.loadReaderPrefs() = io {
     MailNative.ensureInit(appContext)
     val o = JSONObject(MailNative.settingsJson())
     val scale = o.optDouble("ui_scale", 1.0).toFloat().takeIf { it in 0.5f..3f } ?: 1f
+    val mode = o.optString("theme_mode", "system")
     val compact = o.optString("list_density") == "compact"
     val swipeLeft = o.optString("swipe_left_action", "none")
     val swipeRight = o.optString("swipe_right_action", "none")
@@ -26,6 +27,7 @@ fun MailState.loadReaderPrefs() = io {
     withContext(Dispatchers.Main) {
         readerPrefs = prefs
         uiScale = scale
+        themeMode = mode
         compactList = compact
         swipeLeftAction = swipeLeft
         swipeRightAction = swipeRight

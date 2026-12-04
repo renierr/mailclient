@@ -129,10 +129,9 @@ private const val MAX_STACK = 8
 private const val FETCH_WAIT_MS = 120_000L
 
 @Composable
-fun MailShell(openPayload: String?, onConsumeOpen: () -> Unit) {
+fun MailShell(state: MailState, openPayload: String?, onConsumeOpen: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state = remember { MailState(context.applicationContext, scope) }
     var stack by remember { mutableStateOf(listOf<Route>(Route.Folders)) }
     val route = stack.last()
     val snack = remember { SnackbarHostState() }

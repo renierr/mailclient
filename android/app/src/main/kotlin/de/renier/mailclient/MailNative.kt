@@ -318,6 +318,7 @@ object MailNative {
     @JvmStatic external fun replaceRecipientSegment(text: String, replacement: String): String
     @JvmStatic external fun settingsJson(): String
     @JvmStatic external fun settingChoicesJson(): String
+    @JvmStatic external fun isDarkTheme(mode: String, systemDark: Boolean): Boolean
     @JvmStatic external fun quietTime(text: String): String
     @JvmStatic external fun quietTimeAt(hour: Int, minute: Int): String
     @JvmStatic external fun setSettings(values: String)

@@ -908,6 +908,7 @@ pub mod qobject {
         #[qproperty(bool, request_dsn)]
         #[qproperty(bool, scheduled_receipt)]
         #[qproperty(f32, ui_scale)]
+        #[qproperty(QString, theme_mode)]
         #[namespace = "mailclient"]
         type SettingsBridge = super::SettingsBridgeRust;
 
@@ -943,6 +944,10 @@ pub mod qobject {
         /// `"07:05"`), or `""` when it does not read as one.
         #[qinvokable]
         fn quiet_time_value(&self, text: &QString) -> QString;
+
+        /// Whether the UI renders dark (`mailcore::store::settings::is_dark_theme`).
+        #[qinvokable]
+        fn is_dark_theme(&self, mode: &QString, system_dark: bool) -> bool;
     }
 
     impl cxx_qt::Threading for Bridge {}
@@ -1314,6 +1319,7 @@ pub struct SettingsBridgeRust {
     request_dsn: bool,
     scheduled_receipt: bool,
     ui_scale: f32,
+    theme_mode: QString,
 }
 
 impl Default for SettingsBridgeRust {
@@ -1344,6 +1350,7 @@ impl Default for SettingsBridgeRust {
             request_dsn: false,
             scheduled_receipt: false,
             ui_scale: 1.0,
+            theme_mode: qstring("system"),
         }
     }
 }

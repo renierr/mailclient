@@ -49,6 +49,10 @@ impl qobject::SettingsBridge {
         qstring(&account_settings::normalize_time(&text.to_string()).unwrap_or_default())
     }
 
+    pub fn is_dark_theme(&self, mode: &QString, system_dark: bool) -> bool {
+        mailcore::store::settings::is_dark_theme(&mode.to_string(), system_dark)
+    }
+
     fn shared_db() -> Option<&'static mailcore::Db> {
         crate::bridge::shared_db()
             .map_err(|e| {
@@ -176,6 +180,8 @@ impl qobject::SettingsBridge {
             );
             self.as_mut()
                 .set_ui_scale(mailcore::store::settings::get_ui_scale(db));
+            self.as_mut()
+                .set_theme_mode(qstring(&mailcore::store::settings::get_theme_mode(db)));
         }
     }
 
@@ -234,6 +240,9 @@ impl qobject::SettingsBridge {
         let request_mdn = *self.request_mdn();
         let request_dsn = *self.request_dsn();
         let ui_scale = *self.ui_scale();
+        let theme_mode =
+            mailcore::store::settings::normalize_theme_mode(&self.theme_mode().to_string())
+                .to_string();
         note(
             "sent-copy",
             mailcore::store::settings::set_bool(
@@ -417,6 +426,10 @@ impl qobject::SettingsBridge {
         note(
             "interface scale",
             mailcore::store::settings::set_ui_scale(db, ui_scale),
+        );
+        note(
+            "theme",
+            mailcore::store::settings::set(db, mailcore::store::settings::THEME_MODE, &theme_mode),
         );
         if failed.is_empty() {
             qstring("")

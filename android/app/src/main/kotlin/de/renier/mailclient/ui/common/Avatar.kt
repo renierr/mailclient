@@ -1,7 +1,6 @@
 package de.renier.mailclient.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.renier.mailclient.ui.theme.LocalDarkTheme
 
 // Sender avatar: core-decided initials and per-theme colour
 // (mailcore::badge, carried on every account/row feed). White text, like the
@@ -27,7 +27,7 @@ fun Avatar(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDarkTheme.current
     val fallback = MaterialTheme.colorScheme.primaryContainer
     val bg = try {
         Color(android.graphics.Color.parseColor(if (dark) avatarDark else avatarLight))
