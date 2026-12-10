@@ -1647,9 +1647,10 @@ ApplicationWindow {
                 tooltip: qsTr("Settings")
                 onClicked: settingsDialog.open()
             }
+            // Always there: in a compact toolbar it carries the tools above,
+            // and it holds the rarely used ones (Open .eml file) at any width.
             IconButton {
                 id: overflowButton
-                visible: root.compactToolbar
                 text: Icons.moreVert
                 iconFont: true
                 tooltip: qsTr("More")
@@ -1660,6 +1661,8 @@ ApplicationWindow {
         AppMenu {
             id: overflowMenu
             AppMenuItem {
+                visible: root.compactToolbar
+                height: visible ? implicitHeight : 0
                 glyph: folderScopeCheck.checked ? Icons.checkBox : Icons.checkBoxBlank
                 label: qsTr("Search only this folder")
                 enabled: !root.combinedOpen
@@ -1669,25 +1672,38 @@ ApplicationWindow {
                 }
             }
             AppMenuItem {
+                visible: root.compactToolbar
+                height: visible ? implicitHeight : 0
                 glyph: Icons.folder
                 label: qsTr("Manage folders")
                 enabled: backend.account_count > 0
                 onTriggered: foldersDialog.open()
             }
             AppMenuItem {
+                visible: root.compactToolbar
+                height: visible ? implicitHeight : 0
                 glyph: Icons.contacts
                 label: qsTr("Contacts")
                 onTriggered: contactsDialog.open()
             }
             AppMenuItem {
+                visible: root.compactToolbar
+                height: visible ? implicitHeight : 0
                 glyph: Icons.person
                 label: qsTr("Accounts")
                 onTriggered: accountsDialog.open()
             }
             AppMenuItem {
+                visible: root.compactToolbar
+                height: visible ? implicitHeight : 0
                 glyph: Icons.settings
                 label: qsTr("Settings")
                 onTriggered: settingsDialog.open()
+            }
+            AppMenuItem {
+                glyph: Icons.mail
+                label: qsTr("Open .eml file…")
+                onTriggered: emlViewer.openPicker()
             }
         }
     }
