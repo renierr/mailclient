@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PINNED="6.11"
+PINNED="6.12"
 
 check=0
 if [ "${1:-}" = "--check" ]; then

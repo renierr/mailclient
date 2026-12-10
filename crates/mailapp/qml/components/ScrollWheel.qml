@@ -69,8 +69,8 @@ WheelHandler {
     onWheel: event => {
         var f = handler.flickable;
         var now = Date.now();
-        var isTouchpad = (event.device && event.device.type === InputDevice.TouchPad)
-                         || event.phase !== Qt.NoScrollPhase;
+        var isTouchpad = (event.device && event.device.type === InputDevice.TouchPad) || event.phase
+                !== Qt.NoScrollPhase;
 
         if (isTouchpad) {
             if (event.phase === Qt.ScrollBegin) {

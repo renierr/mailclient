@@ -43,8 +43,8 @@ Menu {
             }
             Text {
                 text: menuItem.text
-                width: menuItem.availableWidth - (menuItem.icon.name !== "" ? 20 + parent.spacing : 0)
-                       - (menuItem.subMenu !== null ? 20 : 0)
+                width: menuItem.availableWidth - (menuItem.icon.name !== "" ? 20 + parent.spacing : 0) - (menuItem.subMenu !== null
+                                                                                                          ? 20 : 0)
                 color: menuItem.enabled ? Theme.text : Theme.textMuted
                 font.pixelSize: Theme.fontBase
                 verticalAlignment: Text.AlignVCenter

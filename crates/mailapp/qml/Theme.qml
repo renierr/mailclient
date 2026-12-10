@@ -23,9 +23,9 @@ QtObject {
     // Desktop light/dark preference: honour Qt's colorScheme when reported,
     // else fall back to whether the platform window colour is darker than
     // its text colour.
-    readonly property bool systemDark: Application.styleHints.colorScheme === Qt.Unknown ? systemPalette.window.hslLightness
-                                                                                           < systemPalette.windowText.hslLightness :
-                                                                                           Application.styleHints.colorScheme === Qt.Dark
+    readonly property bool systemDark: Application.styleHints.colorScheme === Qt.Unknown
+                                       ? systemPalette.window.hslLightness < systemPalette.windowText.hslLightness :
+                                         Application.styleHints.colorScheme === Qt.Dark
 
     // Active mode; Main.qml binds this through SettingsBridge so the
     // Interface Theme preference applies live on Save. Defaults to

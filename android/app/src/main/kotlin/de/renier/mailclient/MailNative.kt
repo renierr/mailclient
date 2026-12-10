@@ -97,6 +97,12 @@ object MailNative {
     // `{ok, document}` or `{ok:false, error}` JSON.
     @JvmStatic external fun renderEml(eml: ByteArray, allowRemote: Boolean): String
 
+    // Bytes of the listed attachment `index` of a standalone `.eml`.
+    @JvmStatic external fun emlAttachment(eml: ByteArray, index: Int): ByteArray
+
+    // Largest `.eml` the viewer accepts (mailcore::eml::MAX_EML_BYTES).
+    @JvmStatic external fun emlMaxBytes(): Long
+
     // What an empty message list says (core words for every case).
     @JvmStatic external fun emptyListText(
         searching: Boolean,

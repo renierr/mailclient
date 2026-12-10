@@ -1,6 +1,6 @@
 use std::pin::Pin;
 
-use cxx_qt::CxxQtType;
+use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use mailcore::feed;
 use mailcore::html::reader;
@@ -299,23 +299,39 @@ impl qobject::Bridge {
         qstring(&files::file_name_of(&url.to_string()))
     }
 
-    pub fn take_initial_eml_file(&self) -> QString {
-        qstring(&super::take_initial_eml_path_value())
+    pub fn consume_pending_eml(&self) -> QString {
+        let path = shared_db().ok().and_then(settings::take_pending_eml);
+        qstring(&path.unwrap_or_default())
     }
 
-    pub fn render_eml_file(&self, path: &QString, allow_remote: bool) -> QString {
+    pub fn render_eml_file(&self, path: &QString, allow_remote: bool, request: i32) {
         let path = mailcore::paths::file_url_to_path(&path.to_string());
-        let rendered = match mailcore::eml::render_eml_file(&path, allow_remote) {
-            Ok(document) => serde_json::json!({
-                "ok": true,
-                "document": document,
-            }),
-            Err(error) => serde_json::json!({
-                "ok": false,
-                "error": error.to_string(),
-            }),
-        };
-        qstring(&rendered.to_string())
+        let qt = self.qt_thread();
+        spawn_eml_task(move || {
+            let rendered = match mailcore::eml::render_eml_file(&path, allow_remote) {
+                Ok(document) => serde_json::json!({ "ok": true, "document": document }),
+                Err(error) => serde_json::json!({ "ok": false, "error": error.to_string() }),
+            };
+            let result = qstring(&rendered.to_string());
+            let _ = qt.queue(move |bridge| bridge.eml_rendered(request, &result));
+        });
+    }
+
+    pub fn save_eml_attachment(&self, eml_path: &QString, index: i32, dest: &QString) {
+        let eml_path = mailcore::paths::file_url_to_path(&eml_path.to_string());
+        let dest = mailcore::paths::file_url_to_path(&dest.to_string());
+        let qt = self.qt_thread();
+        spawn_eml_task(move || {
+            let error = match usize::try_from(index) {
+                Ok(index) => mailcore::eml::save_attachment_from_file(&eml_path, index, &dest)
+                    .err()
+                    .map(|e| e.to_string())
+                    .unwrap_or_default(),
+                Err(_) => "no such attachment".to_string(),
+            };
+            let error = qstring(&error);
+            let _ = qt.queue(move |bridge| bridge.eml_attachment_saved(&error));
+        });
     }
 
     pub fn reader_document(&self, body: &QString, options_json: &QString) -> QString {
@@ -730,6 +746,17 @@ fn reader_theme(v: &serde_json::Value) -> reader::Palette {
         css("quote"),
         css("rule"),
     )
+}
+
+/// Standalone `.eml` work: local file reads and parsing only, no network,
+/// so a short-lived thread rather than a job on `mailclient-net`.
+fn spawn_eml_task(task: impl FnOnce() + Send + 'static) {
+    if let Err(e) = std::thread::Builder::new()
+        .name("mailclient-eml".to_string())
+        .spawn(task)
+    {
+        log::warn!("cannot start .eml task: {e}");
+    }
 }
 
 #[cfg(test)]

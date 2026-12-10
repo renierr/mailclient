@@ -36,7 +36,7 @@ class ComposeEntryActivity : Activity() {
         source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.let { request.put("text", it.toString()) }
 
         val files = if (source.action == Intent.ACTION_SEND || source.action == Intent.ACTION_SEND_MULTIPLE) {
-            streams(source).filter(::shareable).distinct()
+            streams(source).filter { ForeignUri.isForeign(this, it) }.distinct()
         } else {
             emptyList()
         }
@@ -93,18 +93,6 @@ class ComposeEntryActivity : Activity() {
         }
         source.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(out::add) }
         return out
-    }
-
-    // Only content:// from another app. A file:// URI or one of our own
-    // providers would let any app have us attach our private files (the
-    // database, the vault) to a mail. Our own providers always resolve;
-    // another app's may not (package visibility), which is fine.
-    private fun shareable(uri: Uri): Boolean {
-        if (uri.scheme != "content") return false
-        val authority = uri.authority ?: return false
-        if (authority == packageName || authority.startsWith("$packageName.")) return false
-        val owner = runCatching { packageManager.resolveContentProvider(authority, 0)?.packageName }.getOrNull()
-        return owner != packageName
     }
 
     companion object {

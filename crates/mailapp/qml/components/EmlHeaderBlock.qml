@@ -4,24 +4,28 @@ import QtQuick.Layouts
 
 import Mailclient
 
-// Header and attachment listing for a standalone EML.
+// Header and attachment listing for a standalone EML (`mailcore::eml`).
 ColumnLayout {
     id: headerRoot
 
     property var message
+
+    // Save the listed attachment `attachment` (one `attachments` entry).
+    signal saveRequested(var attachment)
+
     spacing: Theme.sm
 
     SelectableText {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        text: headerRoot.message ? headerRoot.message.subject || qsTr("(no subject)") : ""
+        text: headerRoot.message ? headerRoot.message.subject : ""
         font.bold: true
         font.pixelSize: Theme.fontMedium
     }
     EmlLinkField {
         Layout.fillWidth: true
         label: qsTr("From")
-        value: headerRoot.message ? headerRoot.message.from_display || headerRoot.message.from || "" : ""
+        value: headerRoot.message ? headerRoot.message.from_display || "" : ""
     }
     EmlLinkField {
         Layout.fillWidth: true
@@ -32,6 +36,11 @@ ColumnLayout {
         Layout.fillWidth: true
         label: qsTr("Cc")
         value: headerRoot.message ? headerRoot.message.cc || "" : ""
+    }
+    EmlLinkField {
+        Layout.fillWidth: true
+        label: qsTr("Bcc")
+        value: headerRoot.message ? headerRoot.message.bcc || "" : ""
     }
     EmlLinkField {
         Layout.fillWidth: true
@@ -49,24 +58,36 @@ ColumnLayout {
         value: headerRoot.message ? headerRoot.message.message_id || "" : ""
     }
 
-    // Attachments inside the EML are shown as metadata; inner files are not
-    // extracted or opened by this standalone reader.
     Label {
         Layout.fillWidth: true
         visible: headerRoot.message && headerRoot.message.attachments && headerRoot.message.attachments.length > 0
-        text: headerRoot.message && headerRoot.message.attachments ?
-              qsTr("%1 attachment(s) inside").arg(headerRoot.message.attachments.length) : ""
+        text: headerRoot.message && headerRoot.message.attachments ? qsTr("%n attachment(s) inside", "",
+                                                                          headerRoot.message.attachments.length) : ""
         color: Theme.textMuted
     }
     Repeater {
         model: headerRoot.message && headerRoot.message.attachments ? headerRoot.message.attachments : []
-        delegate: Label {
+        delegate: RowLayout {
+            id: attachmentRow
+            required property var modelData
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            required property var modelData
-            text: modelData.display_name + (modelData.size_text ? " · " + modelData.size_text : "")
-            color: Theme.textMuted
-            elide: Text.ElideRight
+            spacing: Theme.sm
+
+            Label {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: attachmentRow.modelData.display_name + (attachmentRow.modelData.size_text ? " · "
+                                                                                                  + attachmentRow.modelData.size_text :
+                                                                                                  "")
+                color: Theme.textMuted
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            AppButton {
+                text: qsTr("Save…")
+                onClicked: headerRoot.saveRequested(attachmentRow.modelData)
+            }
         }
     }
     Rectangle {

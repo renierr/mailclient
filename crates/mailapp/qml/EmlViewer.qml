@@ -3,12 +3,15 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtWebEngine
 import QtQuick.Dialogs
+import QtCore
 
 import Mailclient
 import "components"
 
-// Standalone `.eml` reader. Parsing, sanitization and rendering are
-// mailcore; QML only places the shared document on screen.
+// Standalone `.eml` reader. Reading, parsing, sanitizing and attachment
+// extraction are mailcore's (`mailcore::eml`), done off the GUI thread; QML
+// only places the shared document on screen. Like the mail reader it is one
+// scrolling page: the header overlays the top of the body and moves with it.
 AppDialog {
     id: root
 
@@ -16,9 +19,27 @@ AppDialog {
     property string emlPath: ""
     property var message
     property string error: ""
+    property string notice: ""
     property bool allowRemote: false
+    property bool loading: false
+    // Answers to older requests (another file, remote toggled) are dropped.
+    property int request: 0
+    // The header overlay stops short of the body's own scrollbar.
+    readonly property int scrollGutter: 12
+    readonly property bool isHtml: root.message !== undefined && root.message !== null && root.message.is_html === true
+    readonly property WebEngineView webView: bodyLoader.item as WebEngineView
+    readonly property real contentScrollY: root.isHtml ? (root.webView ? root.webView.scrollPosition.y : 0) :
+                                                         plainFlick.contentY
+    readonly property string paintMode: root.backend && root.message ? root.backend.reader_paint(
+                                                                           root.message.html_colored === true,
+                                                                           Theme.dark, false) : "theme"
+    readonly property color docBackground: {
+        var p = root.backend ? FeedJson.parse(root.backend.reader_palette_json(root.paintMode, JSON.stringify(
+                                                                                   root.themeColors())), ({})) : ({});
+        return p.paper || Theme.bg;
+    }
 
-    title: root.message ? root.message.subject || qsTr("(no subject)") : qsTr("EML viewer")
+    title: root.message ? root.message.subject : qsTr("EML viewer")
     subtitle: root.emlPath
     preferredWidth: 820
     preferredHeight: 640
@@ -28,11 +49,11 @@ AppDialog {
     showHeaderCloseButton: true
 
     function openFile(path) {
-        var local = (path === undefined || path === null) ? "" : path.toString();
-        root.emlPath = local;
+        root.emlPath = (path === undefined || path === null) ? "" : path.toString();
         root.allowRemote = false;
         root.message = undefined;
         root.error = "";
+        root.notice = "";
         root.reload();
         root.open();
     }
@@ -42,20 +63,11 @@ AppDialog {
     }
 
     function reload() {
-        if (root.emlPath === "")
+        if (root.emlPath === "" || !root.backend)
             return;
-        var result = FeedJson.parse(root.backend ? root.backend.render_eml_file(root.emlPath, root.allowRemote) : "",
-                                    ({
-                                         "ok": false,
-                                         "error": qsTr("Could not render this EML file")
-                                     }));
-        if (result.ok === true) {
-            root.message = result.document;
-            root.error = "";
-        } else {
-            root.message = undefined;
-            root.error = result.error || qsTr("Could not render this EML file");
-        }
+        root.request += 1;
+        root.loading = true;
+        root.backend.render_eml_file(root.emlPath, root.allowRemote, root.request);
     }
 
     function themeColors() {
@@ -69,32 +81,43 @@ AppDialog {
     }
 
     function renderDocument() {
-        if (!webView)
+        if (!root.webView || !root.isHtml || !root.backend)
             return;
-        if (!root.message || root.message.is_html !== true || !root.backend) {
-            webView.loadHtml("", "");
+        root.webView.loadHtml(root.backend.reader_document(root.message.body_html, JSON.stringify({
+                                                                                                      "paint": root.paintMode,
+                                                                                                      "theme": root.themeColors(
+                                                                                                                   ),
+                                                                                                      "allow_remote":
+                                                                                                      root.allowRemote,
+                                                                                                      "top_space":
+                                                                                                      Math.ceil(
+                                                                                                          headerBlock.height),
+                                                                                                      "scale": Theme.uiScale,
+                                                                                                      "fit": true,
+                                                                                                      "extra_css":
+                                                                                                      Theme.webScrollbarCss(
+                                                                                                          )
+                                                                                                  })), "");
+    }
+
+    // Keep the document's top spacer as tall as the header overlay. Runs in
+    // the ApplicationWorld; the mail itself has no scripts (sanitized).
+    function syncSpacer() {
+        if (!root.isHtml || !root.webView)
             return;
-        }
-        var paint = root.backend.reader_paint(root.message.html_colored === true, Theme.dark, false);
-        var doc = root.backend.reader_document(root.message.body_html, JSON.stringify({
-                                                                              "paint": paint,
-                                                                              "theme": root.themeColors(),
-                                                                              "allow_remote": root.allowRemote,
-                                                                              "top_space": 0,
-                                                                              "scale": Theme.uiScale,
-                                                                              "fit": true,
-                                                                              "extra_css": Theme.webScrollbarCss()
-                                                                          }));
-        webView.loadHtml(doc, "");
+        root.webView.runJavaScript("var e=document.getElementById('mc-top');if(e)e.style.height='" + Math.ceil(
+                                       headerBlock.height) + "px';", WebEngineScript.ApplicationWorld);
     }
 
     function linkInfo(url) {
         return root.backend ? FeedJson.parse(root.backend.link_info_json(url || ""), ({})) : ({});
     }
 
-    function openExamineDialog(url) {
-        linkDialog.url = url;
-        linkDialog.open();
+    function handleLinkUrl(url) {
+        if (root.linkInfo(url).safe !== true)
+            return;
+        examineLinkDialog.url = url;
+        examineLinkDialog.open();
     }
 
     function copyText(s) {
@@ -102,6 +125,13 @@ AppDialog {
         clipboardHelper.selectAll();
         clipboardHelper.copy();
         clipboardHelper.clear();
+    }
+
+    function saveAttachment(a) {
+        saveDialog.attachmentIndex = a.index;
+        var base = StandardPaths.writableLocation(StandardPaths.DownloadLocation);
+        saveDialog.selectedFile = root.backend.file_url_in(base.toString(), a.file_name || "");
+        saveDialog.open();
     }
 
     onMessageChanged: Qt.callLater(root.renderDocument)
@@ -114,6 +144,29 @@ AppDialog {
         }
     }
 
+    Connections {
+        target: root.backend
+        function onEml_rendered(request, result) {
+            if (request !== root.request)
+                return;
+            root.loading = false;
+            var r = FeedJson.parse(result, ({
+                                                "ok": false,
+                                                "error": qsTr("Could not render this EML file")
+                                            }));
+            if (r.ok === true) {
+                root.message = r.document;
+                root.error = "";
+            } else {
+                root.message = undefined;
+                root.error = r.error || qsTr("Could not render this EML file");
+            }
+        }
+        function onEml_attachment_saved(error) {
+            root.notice = error === "" ? qsTr("Attachment saved") : qsTr("Could not save attachment: %1").arg(error);
+        }
+    }
+
     headerExtra: RowLayout {
         spacing: Theme.sm
         AppButton {
@@ -121,7 +174,13 @@ AppDialog {
             onClicked: root.openPicker()
         }
         AppButton {
-            visible: root.message && root.message.has_remote_images === true && !root.allowRemote
+            visible: root.message !== undefined && root.message !== null && root.message.raw_headers !== ""
+            text: qsTr("Headers")
+            onClicked: headersDialog.open()
+        }
+        AppButton {
+            visible: root.message !== undefined && root.message !== null && root.message.has_remote_images === true &&
+                     !root.allowRemote
             text: qsTr("Show remote images")
             onClicked: root.allowRemote = true
         }
@@ -132,59 +191,116 @@ AppDialog {
 
         Label {
             Layout.fillWidth: true
-            visible: root.error !== ""
-            text: root.error
-            color: Theme.danger
+            visible: root.error !== "" || root.notice !== "" || root.loading
+            text: root.error !== "" ? root.error : root.notice !== "" ? root.notice : qsTr("Loading…")
+            color: root.error !== "" ? Theme.danger : Theme.textMuted
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
         }
 
-        EmlHeaderBlock {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            message: root.message
-            visible: root.message !== undefined && root.message !== null
-        }
-
-        StackLayout {
+        // One scrolling page: the header block overlays the body and moves
+        // with its scroll position; the body reserves its height at the top
+        // (plain: a y offset; HTML: the document's spacer).
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: root.message && root.message.is_html === true ? 0 : 1
+            visible: root.message !== undefined && root.message !== null
+            clip: true
 
-            WebEngineView {
-                id: webView
-                // HTML mail is untrusted; no JS, no local/content access.
-                settings.javascriptEnabled: false
-                settings.localContentCanAccessRemoteUrls: false
-                settings.localContentCanAccessFileUrls: false
-                settings.pluginsEnabled: false
-                Component.onCompleted: root.renderDocument()
+            Flickable {
+                id: plainFlick
+                anchors.fill: parent
+                visible: !root.isHtml
+                contentWidth: width
+                contentHeight: headerBlock.height + plainText.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                // Mouse drag selects text; wheel, touchpad and the scrollbar
+                // scroll.
+                interactive: false
+                ScrollBar.vertical: ScrollBar {
+                    policy: ScrollBar.AsNeeded
+                }
 
-                onNavigationRequested: function (request) {
-                    var url = request.url.toString();
-                    if (url === "" || url.indexOf("about:") === 0) {
-                        request.accept();
-                        return;
-                    }
-                    request.reject();
-                    if (request.navigationType === 0)
-                        root.openExamineDialog(url);
+                ScrollWheel {}
+
+                SelectableText {
+                    id: plainText
+                    y: headerBlock.height
+                    width: plainFlick.width
+                    leftPadding: Theme.lg
+                    rightPadding: Theme.lg
+                    topPadding: Theme.lg
+                    bottomPadding: Theme.lg
+                    copyAllWhenUnselected: false
+                    text: root.message && !root.isHtml ? root.message.body_text || "" : ""
                 }
             }
 
-            ScrollView {
-                id: scroll
-                contentWidth: availableWidth
+            Loader {
+                id: bodyLoader
+                anchors.fill: parent
+                visible: root.isHtml
+                active: root.isHtml
+                sourceComponent: webComp
+                onLoaded: root.renderDocument()
+            }
 
-                ColumnLayout {
-                    width: scroll.availableWidth
-                    spacing: Theme.sm
+            Rectangle {
+                id: headerBlock
+                y: -root.contentScrollY
+                width: parent.width - root.scrollGutter
+                height: headerCol.implicitHeight + Theme.lg * 2
+                color: Theme.bg
+                onHeightChanged: root.syncSpacer()
 
-                    SelectableText {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: root.message ? root.message.body_text || "" : ""
-                    }
+                EmlHeaderBlock {
+                    id: headerCol
+                    x: Theme.lg
+                    y: Theme.lg
+                    width: parent.width - Theme.lg * 2
+                    message: root.message
+                    onSaveRequested: a => root.saveAttachment(a)
                 }
+            }
+        }
+    }
+
+    Component {
+        id: webComp
+        WebEngineView {
+            backgroundColor: root.docBackground
+            // Same hardening as the mail reader (MessageView): no scripts,
+            // and the page may reach the network only after "Show remote
+            // images" (the sanitizer has removed remote URLs until then).
+            settings.javascriptEnabled: false
+            settings.autoLoadImages: true
+            settings.localContentCanAccessRemoteUrls: root.allowRemote
+            settings.pluginsEnabled: false
+            settings.localContentCanAccessFileUrls: false
+            settings.dnsPrefetchEnabled: false
+            settings.hyperlinkAuditingEnabled: false
+            settings.autoLoadIconsForPage: false
+            settings.localStorageEnabled: false
+            settings.navigateOnDropEnabled: false
+            settings.javascriptCanOpenWindows: false
+
+            onLoadingChanged: loadingInfo => {
+                if (loadingInfo.status === WebEngineLoadingInfo.LoadSucceededStatus)
+                    root.syncSpacer();
+            }
+            // Only our own loadHtml may navigate; a clicked link lands in
+            // the examine dialog, nothing else leaves the page.
+            onNavigationRequested: request => {
+                if (request.navigationType === WebEngineNavigationRequest.TypedNavigation) {
+                    request.accept();
+                    return;
+                }
+                request.reject();
+                if (request.navigationType === WebEngineNavigationRequest.LinkClickedNavigation)
+                    root.handleLinkUrl(request.url.toString());
+            }
+            onNewWindowRequested: request => {
+                root.handleLinkUrl(request.requestedUrl.toString());
             }
         }
     }
@@ -197,65 +313,41 @@ AppDialog {
         onAccepted: root.openFile(selectedFile.toString())
     }
 
-    AppDialog {
-        id: linkDialog
-        title: qsTr("Examine link")
-        modal: true
-        preferredWidth: 480
-        preferredHeight: 300
-        property string url: ""
-        readonly property var info: root.linkInfo(linkDialog.url)
-
-        contentItem: ColumnLayout {
-            spacing: Theme.xs
-            EmlLinkField {
-                Layout.fillWidth: true
-                label: qsTr("Address")
-                value: linkDialog.url
-            }
-            EmlLinkField {
-                Layout.fillWidth: true
-                label: qsTr("Scheme")
-                value: linkDialog.info.scheme || ""
-            }
-            EmlLinkField {
-                Layout.fillWidth: true
-                label: qsTr("Domain")
-                value: linkDialog.info.host || ""
-            }
-            EmlLinkField {
-                Layout.fillWidth: true
-                label: qsTr("Path")
-                value: linkDialog.info.path || ""
-            }
-            Label {
-                Layout.fillWidth: true
-                visible: linkDialog.info.safe !== true
-                text: qsTr("Link blocked")
-                color: Theme.danger
-            }
+    FileDialog {
+        id: saveDialog
+        title: qsTr("Save attachment")
+        fileMode: FileDialog.SaveFile
+        property int attachmentIndex: -1
+        onAccepted: {
+            root.notice = qsTr("Saving…");
+            root.backend.save_eml_attachment(root.emlPath, saveDialog.attachmentIndex, selectedFile.toString());
         }
+    }
 
-        footer: RowLayout {
-            spacing: Theme.sm
-            Item {
-                Layout.fillWidth: true
-            }
-            AppButton {
-                visible: linkDialog.info.safe === true
-                text: qsTr("Open in browser")
-                onClicked: {
-                    Qt.openUrlExternally(linkDialog.url);
-                    linkDialog.close();
-                }
-            }
-            AppButton {
-                text: qsTr("Copy")
-                onClicked: root.copyText(linkDialog.url)
-            }
-            AppButton {
-                text: qsTr("Close")
-                onClicked: linkDialog.close()
+    ExamineLinkDialog {
+        id: examineLinkDialog
+        info: root.linkInfo(examineLinkDialog.url)
+        onCopyRequested: url => root.copyText(url)
+    }
+
+    AppDialog {
+        id: headersDialog
+        title: qsTr("Headers")
+        modal: true
+        preferredWidth: 640
+        preferredHeight: 480
+        showHeaderCloseButton: true
+
+        contentItem: ScrollView {
+            id: headersScroll
+            contentWidth: availableWidth
+
+            SelectableText {
+                width: headersScroll.availableWidth
+                text: root.message ? root.message.raw_headers : ""
+                font.family: "monospace"
+                font.pixelSize: Theme.fontSmall
+                wrapMode: TextEdit.WrapAnywhere
             }
         }
     }
@@ -263,5 +355,7 @@ AppDialog {
     TextEdit {
         id: clipboardHelper
         visible: false
+        width: 0
+        height: 0
     }
 }

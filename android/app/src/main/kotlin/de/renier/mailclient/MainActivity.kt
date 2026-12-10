@@ -3,6 +3,7 @@ package de.renier.mailclient
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -40,14 +41,15 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         setContent {
             val standaloneEml = emlUri
-            if (standaloneEml != null) {
-                EmlViewerScreen(uri = standaloneEml, onClose = { emlUri = null })
-            } else {
-                MailApp(
-                    openPayload = openPayload,
-                    onConsumeOpen = { openPayload = null },
-                )
-            }
+            MailApp(
+                openPayload = openPayload,
+                onConsumeOpen = { openPayload = null },
+                // Over the still-composed shell (drafts and panes survive),
+                // under the lock cover.
+                overlay = standaloneEml?.let { uri ->
+                    { dark -> EmlViewerScreen(uri = uri, dark = dark, onClose = { emlUri = null }) }
+                },
+            )
         }
     }
 
@@ -90,21 +92,24 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        val data = intent.data
         when {
-            intent.action == ACTION_OPEN_EML && intent.data != null -> {
-                emlUri = intent.data
-                openPayload = null
-            }
-            intent.action == Intent.ACTION_VIEW && intent.data != null &&
-                EmlIntent.isEml(this, intent, intent.data!!) -> {
-                emlUri = intent.data
-                openPayload = null
+            // This activity is exported: another app could name one of our
+            // private files here, so only foreign content:// is read.
+            data != null && (
+                intent.action == ACTION_OPEN_EML ||
+                    (intent.action == Intent.ACTION_VIEW && EmlIntent.isEml(this, intent, data))
+                ) -> {
+                if (ForeignUri.isForeign(this, data)) {
+                    emlUri = data
+                } else {
+                    Log.w("mailclient", "refused .eml from a non-foreign uri")
+                }
             }
             intent.action == MailNotifier.ACTION_OPEN -> {
                 emlUri = null
                 openPayload = intent.getStringExtra(MailNotifier.EXTRA_PAYLOAD)
             }
-            intent.action == Intent.ACTION_MAIN -> emlUri = null
         }
     }
 

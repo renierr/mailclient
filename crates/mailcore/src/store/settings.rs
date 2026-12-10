@@ -141,6 +141,9 @@ pub const LAST_FULL_DISCOVERY_PREFIX: &str = "last_full_discovery_";
 pub const PENDING_OPEN_ACCOUNT_ID: &str = "pending_open_account_id";
 /// Folder path the pending open should land on (empty = account's inbox).
 pub const PENDING_OPEN_FOLDER: &str = "pending_open_folder";
+/// Absolute path of a `.eml` file a second `mailapp file.eml` launch wants
+/// the running window to show. Read once and cleared by the consumer.
+pub const PENDING_OPEN_EML: &str = "pending_open_eml";
 
 /// Built-in default for a known key, if any.
 #[must_use]
@@ -329,6 +332,18 @@ pub fn take_pending_open(db: &Db) -> Option<(i64, String)> {
     let _ = set(db, PENDING_OPEN_ACCOUNT_ID, "0");
     let _ = set(db, PENDING_OPEN_FOLDER, "");
     Some((id, folder))
+}
+
+/// Queue a `.eml` file for the GUI's standalone viewer (`mailapp file.eml`).
+pub fn set_pending_eml(db: &Db, path: &str) -> Result<()> {
+    set(db, PENDING_OPEN_EML, path.trim())
+}
+
+/// Take a queued `.eml` path, clearing it so each launch opens it once.
+pub fn take_pending_eml(db: &Db) -> Option<String> {
+    let path = get(db, PENDING_OPEN_EML).ok().flatten()?;
+    let _ = set(db, PENDING_OPEN_EML, "");
+    Some(path).filter(|p| !p.trim().is_empty())
 }
 
 /// Outgoing send format, resilient: unknown values become `auto`.
@@ -886,6 +901,15 @@ mod tests {
         // Invalid ids never surface.
         set_pending_open(&db, -3, "").unwrap();
         assert_eq!(take_pending_open(&db), None);
+    }
+
+    #[test]
+    fn pending_eml_is_take_once() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(take_pending_eml(&db), None);
+        set_pending_eml(&db, "/tmp/m.eml").unwrap();
+        assert_eq!(take_pending_eml(&db), Some("/tmp/m.eml".to_string()));
+        assert_eq!(take_pending_eml(&db), None);
     }
 
     #[test]

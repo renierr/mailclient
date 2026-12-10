@@ -24,7 +24,7 @@ pub mod bridge;
 pub mod platform;
 pub mod relay;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
 use mailcore::{default_db_path, Db};
@@ -73,8 +73,14 @@ fn main() {
     // (account + folder) for the GUI and nudge it (`relay`). A live GUI
     // takes it at once; otherwise this same process boots it below.
     let open_pos = cli.iter().position(|a| a == "--open");
+    // `mailapp file.eml` (the desktop file's `%f`): queue it for the
+    // viewer the same way, so a running window shows it instead of a
+    // second instance booting on the same database.
     if let Some(path) = initial_eml_path(&cli, open_pos) {
-        bridge::set_initial_eml_path(path);
+        let queued = queue_eml(&path);
+        if queued && open_pos.is_none() && relay::nudge(&default_db_path()) {
+            std::process::exit(0);
+        }
     }
     if let Some(pos) = open_pos {
         let code = run_open(&cli, pos);
@@ -219,18 +225,35 @@ fn run_open(cli: &[String], pos: usize) -> i32 {
     }
 }
 
-/// First `.eml` file argument, excluding operands belonging to `--open`.
+/// The file to open in the viewer: the first argument that is not an
+/// option or an `--open` operand and is either named `.eml` or an existing
+/// file (the desktop entry registers `message/rfc822`, which need not end
+/// in `.eml`). Made absolute, so a running window resolves it the same way.
 fn initial_eml_path(cli: &[String], open_pos: Option<usize>) -> Option<PathBuf> {
     cli.iter().enumerate().find_map(|(i, arg)| {
-        if is_open_operand(cli, open_pos, i) {
+        if arg.starts_with("--") || is_open_operand(cli, open_pos, i) {
             return None;
         }
         let path = mailcore::paths::file_url_to_path(arg);
         let is_eml = path
             .extension()
             .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("eml"));
-        is_eml.then_some(path)
+        (is_eml || path.is_file()).then(|| std::path::absolute(&path).unwrap_or(path))
     })
+}
+
+/// Queue `path` for the viewer (`settings::set_pending_eml`).
+fn queue_eml(path: &Path) -> bool {
+    let db_path = default_db_path();
+    match Db::open(&db_path) {
+        Ok(db) => mailcore::store::settings::set_pending_eml(&db, &path.to_string_lossy())
+            .map_err(|e| log::warn!("cannot queue .eml: {e}"))
+            .is_ok(),
+        Err(e) => {
+            log::warn!("cannot open database at {}: {e}", db_path.display());
+            false
+        }
+    }
 }
 
 /// Whether `cli[idx]` belongs to the `--open` group at `open_pos` (the
@@ -439,4 +462,52 @@ fn run_headless(args: &[String]) -> i32 {
         }
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn an_eml_argument_is_found_and_made_absolute() {
+        let cli = args(&["mail.EML"]);
+        let path = initial_eml_path(&cli, None).unwrap();
+        assert!(path.is_absolute());
+        assert!(path.ends_with("mail.EML"));
+    }
+
+    #[test]
+    fn open_operands_and_options_are_never_the_eml() {
+        let cli = args(&["--open", "x.eml", "folder.eml"]);
+        assert_eq!(initial_eml_path(&cli, Some(0)), None);
+        let cli = args(&["--json", "--open", "1", "INBOX", "m.eml"]);
+        assert!(initial_eml_path(&cli, Some(1)).unwrap().ends_with("m.eml"));
+        assert_eq!(initial_eml_path(&args(&["--status.eml"]), None), None);
+    }
+
+    #[test]
+    fn an_existing_file_counts_without_the_extension() {
+        let dir = std::env::temp_dir().join(format!("mailapp-eml-arg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("message");
+        std::fs::write(&file, b"Subject: x\r\n\r\nbody").unwrap();
+        let cli = vec![file.to_string_lossy().into_owned()];
+        assert_eq!(initial_eml_path(&cli, None), Some(file));
+        let missing = dir.join("other");
+        assert_eq!(
+            initial_eml_path(&[missing.to_string_lossy().into_owned()], None),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_url_is_accepted() {
+        let path = initial_eml_path(&args(&["file:///tmp/a%20b.eml"]), None).unwrap();
+        assert!(path.ends_with("a b.eml"));
+    }
 }

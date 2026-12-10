@@ -116,6 +116,7 @@ fn main() {
             .qml_file("qml/components/EmlExportDialog.qml")
             .qml_file("qml/components/EmlHeaderBlock.qml")
             .qml_file("qml/components/EmlLinkField.qml")
+            .qml_file("qml/components/ExamineLinkDialog.qml")
             .qml_file("qml/components/ScheduleDialog.qml")
             .qml_file("qml/components/SelectableText.qml")
             .qml_file("qml/components/ScrollWheel.qml")

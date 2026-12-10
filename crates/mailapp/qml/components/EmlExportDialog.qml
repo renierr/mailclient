@@ -18,9 +18,9 @@ FileDialog {
     signal statusMessage(string text)
     signal exportFailed(string message)
 
-    title: root.exportMode === "none" ? qsTr("Save as .eml (without attachments)") :
-           root.exportMode === "inline_only" ? qsTr("Save as .eml (inline images only)") :
-           qsTr("Save as .eml")
+    title: root.exportMode === "none" ? qsTr("Save as .eml (without attachments)") : root.exportMode === "inline_only" ? qsTr(
+                                                                                                                             "Save as .eml (inline images only)") :
+                                                                                                                         qsTr("Save as .eml")
     fileMode: FileDialog.SaveFile
     nameFilters: [qsTr("Mail files (*.eml)"), qsTr("All files (*)")]
 
@@ -42,8 +42,8 @@ FileDialog {
 
     onAccepted: {
         root.statusMessage(qsTr("Exporting…"));
-        var r = root.backend.export_message(root.targetAccountId, root.folderPath, root.uid,
-                                            root.selectedFile.toString(), root.exportMode);
+        var r = root.backend.export_message(root.targetAccountId, root.folderPath, root.uid, root.selectedFile.toString(
+                                                ), root.exportMode);
         if (r !== "")
             root.exportFailed(r);
     }

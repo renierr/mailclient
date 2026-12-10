@@ -20,11 +20,17 @@ import de.renier.mailclient.ui.shell.MailShell
 import de.renier.mailclient.ui.state.MailState
 import de.renier.mailclient.ui.theme.MailTheme
 
-// Root: theme around the shell, and the app-lock cover over it. While the
-// cover shows, the shell stays composed (drafts survive) but is hidden from
-// accessibility services and gets no hardware-key input.
+// Root: theme around the shell, an optional overlay page (the standalone
+// `.eml` viewer, given the theme's darkness) above it, and the app-lock cover
+// over both. While something covers the shell it stays composed (drafts
+// survive); under the lock it is hidden from accessibility services and gets
+// no hardware-key input.
 @Composable
-fun MailApp(openPayload: String?, onConsumeOpen: () -> Unit) {
+fun MailApp(
+    openPayload: String?,
+    onConsumeOpen: () -> Unit,
+    overlay: (@Composable (dark: Boolean) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state = remember { MailState(context.applicationContext, scope) }
@@ -50,6 +56,7 @@ fun MailApp(openPayload: String?, onConsumeOpen: () -> Unit) {
             ) {
                 MailShell(state = state, openPayload = openPayload, onConsumeOpen = onConsumeOpen)
             }
+            overlay?.invoke(dark)
             LockCover()
         }
     }

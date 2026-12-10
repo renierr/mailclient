@@ -145,11 +145,13 @@ Item {
             mouseMove(flick, 120, flick.height - 4);
             var initialSelection = body.selectedText;
             verify(dragObserver.active, "PointHandler must observe left-drag alongside TextEdit selection");
-            tryVerify(() => flick.contentY > 250, 800, "autoScroll should scroll down while dragging past bottom edge, contentY=" + flick.contentY);
+            tryVerify(() => flick.contentY > 250, 800,
+            "autoScroll should scroll down while dragging past bottom edge, contentY=" + flick.contentY);
             var scrolledSelection = body.selectedText;
             verify(scrolledSelection.indexOf("Line 1") >= 0, "selection starts near top");
             verify(scrolledSelection.length > initialSelection.length + 100,
-                   "selection should grow as viewport scrolls (" + initialSelection.length + " -> " + scrolledSelection.length + ")");
+                   "selection should grow as viewport scrolls (" + initialSelection.length + " -> "
+                   + scrolledSelection.length + ")");
             mouseRelease(flick, 120, flick.height - 4, Qt.LeftButton);
             verify(!dragObserver.active, "PointHandler must deactivate on release");
         }
@@ -162,8 +164,10 @@ Item {
             mouseMove(flick, 40, 4);
             verify(dragObserver.active, "PointHandler must be active during upward drag");
             tryVerify(() => flick.contentY < startContentY - 100, 800,
-                      "autoScroll should scroll up while dragging near top edge, contentY=" + flick.contentY + " start=" + startContentY);
-            verify(body.selectedText.length > 100, "upward drag should select text across scrolled lines: " + body.selectedText.length);
+            "autoScroll should scroll up while dragging near top edge, contentY=" + flick.contentY + " start="
+            + startContentY);
+            verify(body.selectedText.length > 100, "upward drag should select text across scrolled lines: "
+                   + body.selectedText.length);
             mouseRelease(flick, 40, 4, Qt.LeftButton);
         }
 

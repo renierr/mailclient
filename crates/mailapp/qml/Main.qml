@@ -1031,6 +1031,17 @@ ApplicationWindow {
     // account, lands on the folder and raises the window. Take-once on the
     // Rust side — each click jumps exactly once. Returns true when a jump
     // happened.
+    // A `.eml` queued by `mailapp file.eml` (startup or relay nudge).
+    function consumePendingEml() {
+        var path = backend.consume_pending_eml();
+        if (path === "")
+            return false;
+        emlViewer.openFile(path);
+        root.raise();
+        root.requestActivate();
+        return true;
+    }
+
     function consumePendingOpen() {
         var r = FeedJson.parse(backend.consume_pending_open(), null);
         if (!r)
@@ -1129,9 +1140,11 @@ ApplicationWindow {
 
         // A delete/archive/move was queued: the rows are already gone from
         // the bridge's feeds, and the toast offers Undo until the push.
-        // A `mailapp --open` click while the window is up (the relay nudged
-        // it): switch account, land on the folder, raise the window.
+        // A `mailapp --open` click or `mailapp file.eml` while the window is
+        // up (the relay nudged it): show the file, or switch account, land
+        // on the folder and raise the window.
         function onOpen_requested() {
+            root.consumePendingEml();
             root.consumePendingOpen();
         }
 
@@ -1363,11 +1376,6 @@ ApplicationWindow {
             console.warn(relay);
         appSettings.load();
         root.narrowPane = appSettings.start_view === "inbox" ? "list" : "folders";
-        var initialEml = backend.take_initial_eml_file();
-        if (initialEml !== "") {
-            emlViewer.openFile(initialEml);
-            return;
-        }
         var r = reloadAll();
         root.armDueTimer();
         if (backend.account_count === 0) {
@@ -1393,6 +1401,9 @@ ApplicationWindow {
                     root.syncNow();
             });
         }
+        // Started as `mailapp file.eml`: the viewer opens over the normal
+        // window, which has loaded as usual behind it.
+        root.consumePendingEml();
     }
 
     // --- keyboard ---------------------------------------------------------
@@ -1532,11 +1543,13 @@ ApplicationWindow {
                 Layout.minimumWidth: 60
                 Layout.maximumWidth: 460
                 implicitHeight: Theme.controlHeight
-                placeholderText: root.combinedOpen ? qsTr("Search combined inbox (local)…") : root.compactToolbar ? (folderScopeCheck.checked ? qsTr("Search folder…") : qsTr(
-                                                                                       "Search…")) :
-                                                       folderScopeCheck.checked ? qsTr(
-                                                                                      "Search this folder… (3+ letters: folder + server)") :
-                                                                                  qsTr("Search mail… (3+ letters: account + server)")
+                placeholderText: root.combinedOpen ? qsTr("Search combined inbox (local)…") : root.compactToolbar ? (
+                                                                                                                        folderScopeCheck.checked
+                                                                                                                        ? qsTr("Search folder…") :
+                                                                                                                          qsTr("Search…")) :
+                                                                                                                    folderScopeCheck.checked
+                                                                                                                    ? qsTr("Search this folder… (3+ letters: folder + server)") :
+                                                                                                                      qsTr("Search mail… (3+ letters: account + server)")
                 color: Theme.text
                 placeholderTextColor: Theme.textMuted
                 font.pixelSize: Theme.fontBase
@@ -1807,8 +1820,9 @@ ApplicationWindow {
             id: messageView
             SplitView.fillWidth: !root.outboxOpen
             SplitView.minimumWidth: 260
-            visible: !root.combinedOpen && !root.outboxOpen && (root.wideLayout ? true : root.mediumLayout ? root.currentUid >= 0 : root.narrowPane
-                                                                                       === "reader")
+            visible: !root.combinedOpen && !root.outboxOpen && (root.wideLayout ? true : root.mediumLayout ? root.currentUid
+                                                                                                             >= 0 : root.narrowPane
+                                                                                                             === "reader")
             enabled: visible
             isFullscreen: root.readerFullscreen
             showBack: root.mediumLayout ? root.currentUid >= 0 : !root.wideLayout && root.narrowPane === "reader"
@@ -1899,8 +1913,8 @@ ApplicationWindow {
                 id: statusTextEdit
                 Layout.fillWidth: true
                 text: root.statusText
-                color: (root.statusError || root.statusText.toLowerCase().indexOf("error") >= 0
-                        || root.statusText.toLowerCase().indexOf("failed") >= 0) ? Theme.danger : Theme.textMuted
+                color: (root.statusError || root.statusText.toLowerCase().indexOf("error") >= 0 || root.statusText.toLowerCase(
+                            ).indexOf("failed") >= 0) ? Theme.danger : Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 readOnly: true
                 selectByMouse: true

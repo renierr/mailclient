@@ -279,7 +279,8 @@ Rectangle {
                 height: Theme.rowHeight
 
                 required property var model
-                readonly property bool current: !root.outboxCurrent && !root.combinedCurrent && folderRow.model.name === root.currentFolder
+                readonly property bool current: !root.outboxCurrent && !root.combinedCurrent && folderRow.model.name
+                                                === root.currentFolder
 
                 onClicked: root.emitLater(root.folderSelected, folderRow.model.name)
                 ToolTip.visible: folderRow.hovered

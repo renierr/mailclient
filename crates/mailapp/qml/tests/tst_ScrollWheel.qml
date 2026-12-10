@@ -154,7 +154,8 @@ Item {
         function test_touchpad_kinetic_flick_glides_downward() {
             compare(listView.contentY, 0);
             listWheel.launchFlick(2400);
-            tryVerify(() => listView.contentY > 100, 500, "kinetic flick must advance contentY, got " + listView.contentY);
+            tryVerify(() => listView.contentY > 100, 500, "kinetic flick must advance contentY, got "
+            + listView.contentY);
             listView.cancelFlick();
         }
 

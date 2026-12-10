@@ -69,12 +69,13 @@ Rectangle {
     // offer Delete permanently in place of Move to Trash.
     property var deletePermanentFor: targets => false
     readonly property bool bulkDeletePermanent: root.deletePermanentFor(root.selectionTargets())
-    readonly property bool menuDeletePermanent: root.combined ? root.menuCombined.delete_is_permanent !== false : root.deletePermanentFor(root.searching ? [
-                                                                                             {
-                                                                                                 folder: root.menuFolderPath,
-                                                                                                 uid: root.menuUid
-                                                                                             }
-                                                                                         ] : [root.menuUid])
+    readonly property bool menuDeletePermanent: root.combined ? root.menuCombined.delete_is_permanent !== false :
+                                                                root.deletePermanentFor(root.searching ? [
+                                                                                                             {
+                                                                                                                 folder: root.menuFolderPath,
+                                                                                                                 uid: root.menuUid
+                                                                                                             }
+                                                                                                         ] : [root.menuUid])
     property var searchRows: []
     // Similar messages mode: if non-empty, displays the dismissable chip
     property string similarSubject: ""
@@ -142,8 +143,8 @@ Rectangle {
     signal errorMessage(string title, string detail)
 
     readonly property bool hasDateFilter: root.filterAfter !== "" || root.filterBefore !== ""
-    readonly property bool hasQuickFilter: !root.combined && (root.filterUnread || root.filterStarred || root.filterAttachments
-                                           || root.hasDateFilter)
+    readonly property bool hasQuickFilter: !root.combined && (root.filterUnread || root.filterStarred
+                                                              || root.filterAttachments || root.hasDateFilter)
     readonly property bool hasAnyFilter: root.filterText !== "" || root.hasQuickFilter
     // Filters only narrow the loaded rows, so older mail stays reachable
     // under them (Flutter shows its Load older row the same way).
@@ -172,9 +173,17 @@ Rectangle {
     property var menuCombined: ({})
 
     function combinedTarget(m) {
-        return { account_id: m.account_id, folder_id: m.folder_id, folder: m.folder, uid: m.uid,
-                 subject: m.subject, unread: m.unread, starred: m.starred,
-                 delete_is_permanent: m.delete_is_permanent, account_email: m.account_email };
+        return {
+            account_id: m.account_id,
+            folder_id: m.folder_id,
+            folder: m.folder,
+            uid: m.uid,
+            subject: m.subject,
+            unread: m.unread,
+            starred: m.starred,
+            delete_is_permanent: m.delete_is_permanent,
+            account_email: m.account_email
+        };
     }
 
     function combinedMenuAction(action) {
@@ -1031,7 +1040,8 @@ Rectangle {
             delegate: Item {
                 id: row
                 width: list.width
-                height: root.density === "compact" ? Math.round((root.combined ? 70 : 58) * Theme.uiScale) : Theme.listItemHeight
+                height: root.density === "compact" ? Math.round((root.combined ? 70 : 58) * Theme.uiScale) :
+                                                     Theme.listItemHeight
 
                 required property int index
                 required property var model
@@ -1039,8 +1049,8 @@ Rectangle {
                 // Search hits span folders: a UID is only unique within one.
                 readonly property bool current: root.combined ? row.model.key === root.combinedCursorKey :
                                                                 row.model.uid === root.currentUid && (!root.searching
-                                                                                      || row.model.folder
-                                                                                      === root.folderName)
+                                                                                                      || row.model.folder
+                                                                                                      === root.folderName)
                 readonly property bool checked: root.selectionVersion >= 0 && root.isSelected(row.model.key)
 
                 // Swipe state: the fixed MouseArea below tracks the drag and
@@ -1049,11 +1059,9 @@ Rectangle {
                 property real swipeOffset: 0
                 property bool swipeDragging: false
                 property bool swipeConsumed: false
-                readonly property string swipeCueAction: row.swipeOffset < 0 ? root.swipeLeftAction
-                                                                              : row.swipeOffset > 0
-                                                                                ? root.swipeRightAction : ""
-                readonly property int swipeLimit: Math.min(Math.round(row.width * 0.6), Math.round(
-                                                               140 * Theme.uiScale))
+                readonly property string swipeCueAction: row.swipeOffset < 0 ? root.swipeLeftAction : row.swipeOffset
+                                                                               > 0 ? root.swipeRightAction : ""
+                readonly property int swipeLimit: Math.min(Math.round(row.width * 0.6), Math.round(140 * Theme.uiScale))
                 readonly property int swipeThreshold: Math.round(72 * Theme.uiScale)
 
                 function finishSwipe() {
@@ -1403,7 +1411,8 @@ Rectangle {
                                 font.pixelSize: Theme.fontSmall
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
-                                width: Math.max(0, parent.width - accountLabel.width - (accountLabel.visible ? Theme.xs : 0))
+                                width: Math.max(0, parent.width - accountLabel.width - (accountLabel.visible ? Theme.xs :
+                                                                                                               0))
                             }
                         }
                     }
@@ -1420,7 +1429,7 @@ Rectangle {
             // Hidden for an empty folder the server agrees is empty: the
             // list's own empty text says so.
             implicitHeight: (root.combined ? root.combinedHasMore : root.folderName !== "" && root.olderState !== ""
-                                                                      && root.olderState !== "empty") ? 56 : 0
+                                             && root.olderState !== "empty") ? 56 : 0
             visible: implicitHeight > 0
             color: Theme.bgAlt
             clip: true
@@ -1456,9 +1465,10 @@ Rectangle {
                     id: loadOlderButton
                     Layout.alignment: Qt.AlignVCenter
                     visible: root.combined || root.canLoadOlder
-                    text: root.combined ? qsTr("Show more") : root.busy ? qsTr("Loading…") : (root.olderState === "unchecked"
-                                                                                              ? qsTr("Check server") : qsTr(
-                                                                                                    "Load older"))
+                    text: root.combined ? qsTr("Show more") : root.busy ? qsTr("Loading…") : (root.olderState
+                                                                                              === "unchecked" ? qsTr(
+                                                                                                                    "Check server") :
+                                                                                                                qsTr("Load older"))
                     enabled: root.combined || !root.busy
                     onClicked: root.combined ? root.combinedMoreRequested() : root.loadOlderRequested()
                 }
@@ -1509,23 +1519,28 @@ Rectangle {
         AppMenuItem {
             glyph: Icons.archive
             label: qsTr("Archive")
-            onTriggered: root.combined ? root.combinedMenuAction("archive") : root.emitLater(root.archiveRequested, root.menuTarget())
+            onTriggered: root.combined ? root.combinedMenuAction("archive") : root.emitLater(root.archiveRequested,
+                                                                                             root.menuTarget())
         }
         AppMenuItem {
             glyph: Icons.driveFileMove
             label: qsTr("Move to…")
-            onTriggered: root.combined ? root.combinedMenuAction("move") : root.emitLater(root.moveRequested, root.menuTarget())
+            onTriggered: root.combined ? root.combinedMenuAction("move") : root.emitLater(root.moveRequested, root.menuTarget(
+                                                                                              ))
         }
         AppMenuItem {
             glyph: root.menuDeletePermanent ? Icons.deleteForever : Icons.trash
             label: root.menuDeletePermanent ? qsTr("Delete permanently…") : qsTr("Move to Trash")
-            onTriggered: root.combined ? root.combinedMenuAction("delete") : root.emitLater(root.deleteRequested, root.menuTarget())
+            onTriggered: root.combined ? root.combinedMenuAction("delete") : root.emitLater(root.deleteRequested, root.menuTarget(
+                                                                                                ))
         }
         MenuSeparator {}
         AppMenuItem {
             glyph: Icons.search
             label: qsTr("Find similar")
-            onTriggered: root.combined ? root.combinedMenuAction("similar") : root.emitLater2(root.findSimilarRequested, root.menuFolderPath, root.menuUid)
+            onTriggered: root.combined ? root.combinedMenuAction("similar") : root.emitLater2(root.findSimilarRequested,
+                                                                                              root.menuFolderPath,
+                                                                                              root.menuUid)
         }
         AppMenu {
             title: qsTr("Save as .eml")
@@ -1534,24 +1549,28 @@ Rectangle {
             AppMenuItem {
                 glyph: Icons.attachFile
                 label: qsTr("Everything (all attachments)…")
-                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, "all")
+                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined
+                                                     ? root.menuCombined.account_id : root.accountId, "all")
             }
             AppMenuItem {
                 glyph: Icons.image
                 label: qsTr("Inline images only…")
-                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, "inline_only")
+                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined
+                                                     ? root.menuCombined.account_id : root.accountId, "inline_only")
             }
             AppMenuItem {
                 glyph: Icons.block
                 label: qsTr("Without any attachments…")
-                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined ? root.menuCombined.account_id : root.accountId, "none")
+                onTriggered: exportEmlDialog.openFor(root.menuFolderPath, root.menuUid, root.combined
+                                                     ? root.menuCombined.account_id : root.accountId, "none")
             }
         }
         AppMenuItem {
             visible: !root.menuDeletePermanent
             glyph: Icons.deleteForever
             label: qsTr("Delete permanently…")
-            onTriggered: root.combined ? root.combinedMenuAction("purge") : root.emitLater(root.purgeRequested, root.menuTarget())
+            onTriggered: root.combined ? root.combinedMenuAction("purge") : root.emitLater(root.purgeRequested, root.menuTarget(
+                                                                                               ))
         }
     }
 

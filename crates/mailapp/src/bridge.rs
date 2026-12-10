@@ -68,6 +68,14 @@ pub mod qobject {
         #[qsignal]
         fn open_requested(self: Pin<&mut Self>);
 
+        /// Result of `render_eml_file` for `request`.
+        #[qsignal]
+        fn eml_rendered(self: Pin<&mut Self>, request: i32, result: &QString);
+
+        /// Result of `save_eml_attachment`: `""` or the error.
+        #[qsignal]
+        fn eml_attachment_saved(self: Pin<&mut Self>, error: &QString);
+
         /// Take back a queued action before it reaches the server. Returns
         /// the status line text (also when it was too late).
         #[qinvokable]
@@ -311,14 +319,23 @@ pub mod qobject {
         #[qinvokable]
         fn reader_document(&self, body: &QString, options_json: &QString) -> QString;
 
-        /// Render a standalone `.eml` file as a sanitized reader document.
-        /// Returns `{ok, document}` or `{ok:false, error}` JSON.
+        /// Render a standalone `.eml` file off the GUI thread
+        /// (`mailcore::eml::render_eml_file`). Answers with `eml_rendered`
+        /// carrying the same `request` and `{ok, document}` or
+        /// `{ok:false, error}` JSON.
         #[qinvokable]
-        fn render_eml_file(&self, path: &QString, allow_remote: bool) -> QString;
+        fn render_eml_file(&self, path: &QString, allow_remote: bool, request: i32);
 
-        /// A `.eml` file named on the command line at startup, take-once.
+        /// Save the listed attachment `index` of the `.eml` at `eml_path` to
+        /// `dest` (a path or file URL), off the GUI thread. Answers with
+        /// `eml_attachment_saved` (`""` or the error).
         #[qinvokable]
-        fn take_initial_eml_file(&self) -> QString;
+        fn save_eml_attachment(&self, eml_path: &QString, index: i32, dest: &QString);
+
+        /// A `.eml` path queued by `mailapp file.eml`, take-once; `""` when
+        /// none. Read at startup and on `open_requested`.
+        #[qinvokable]
+        fn consume_pending_eml(&self) -> QString;
 
         /// A clicked link split for the examine dialog, and whether it may be
         /// opened at all, as JSON (`mailcore::html::link_info`: `safe`,
@@ -1002,28 +1019,6 @@ pub(crate) fn shared_db() -> Result<&'static mailcore::Db, String> {
         let _ = cell.set(db);
         Ok(db)
     })
-}
-
-static INITIAL_EML_PATH: std::sync::OnceLock<std::sync::Mutex<Option<String>>> =
-    std::sync::OnceLock::new();
-
-fn initial_eml_path_slot() -> &'static std::sync::Mutex<Option<String>> {
-    INITIAL_EML_PATH.get_or_init(|| std::sync::Mutex::new(None))
-}
-
-/// Queue a `.eml` file passed on the command line for QML to open.
-pub fn set_initial_eml_path(path: std::path::PathBuf) {
-    if let Ok(mut slot) = initial_eml_path_slot().lock() {
-        *slot = Some(path.to_string_lossy().into_owned());
-    }
-}
-
-fn take_initial_eml_path_value() -> String {
-    initial_eml_path_slot()
-        .lock()
-        .ok()
-        .and_then(|mut slot| slot.take())
-        .unwrap_or_default()
 }
 
 /// Backing Rust struct for the `Bridge` QObject.
