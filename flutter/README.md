@@ -100,8 +100,8 @@ From the repository root:
 
 ```sh
 ./dev.sh --flutter   # debug loop: flutter run -d linux against ./data/dev.sqlite
-./build.sh --flutter # release bundle → dist/mailclient-flutter/
-./build.sh --apk     # signed Android APK → dist/mailclient-apk/ (see Android below)
+(cd flutter && flutter build linux --release) # → flutter/build/linux/x64/release/bundle/
+(cd flutter && flutter build apk --release)   # → flutter/build/app/outputs/flutter-apk/ (see Android below)
 ```
 
 `flutter run -d windows` and `flutter run -d linux` build the Rust core as
@@ -262,8 +262,10 @@ colours for that message.
 
 ## Android
 
-`./build.sh --apk` produces a signed release APK in
-`dist/mailclient-apk/mailclient-<version>-release.apk`. The Gradle build compiles the
+`flutter build apk --release` (from `flutter/`) produces a signed release APK in
+`flutter/build/app/outputs/flutter-apk/app-release.apk`; `build.sh` no longer
+has Flutter targets. Without the keystore Gradle silently signs with the
+debug key, so check `flutter/android/key.properties` first. The Gradle build compiles the
 Rust core for `arm64-v8a`, `armeabi-v7a` and `x86_64` via cargo-ndk
 (`android/app/mailffi.gradle.kts`) before packaging.
 

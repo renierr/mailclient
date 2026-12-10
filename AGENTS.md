@@ -24,7 +24,8 @@ This file is normative for all coding agents (human or AI) working in this repo.
     Kotlin package `de.renier.mailclient` is JNI-bound (Rust `Java_*`
     symbols) and must not be renamed; only the `applicationId` is free.
   - **Flutter** (`flutter/`) — **retired.** It stays in the tree and keeps
-    building (`./build.sh --apk`, `--flutter`), but gets no new features:
+    building with the flutter CLI (`flutter build apk|linux` in `flutter/`;
+    `build.sh` no longer has Flutter targets), but gets no new features:
     a feature added to Qt and native does not need a Flutter twin, and
     Flutter's column in the parity table may fall behind. Obvious bugs may
     still be fixed there. Do not remove it or its build wiring without
@@ -205,11 +206,9 @@ it needs the same ask.
 
 ## 5. Workflows
 
-- Build: `./build.sh --qt` (Qt release bundle into `dist/`), `./build.sh --flutter`
-  (Flutter Linux bundle into `dist/mailclient-flutter/`), `./build.sh --apk`
-  (signed Android APK into `dist/mailclient-apk/`), `./build.sh --android`
-  (signed native Compose APK into `dist/mailclient-android/`), `./build.sh --all` (both
-  desktop bundles). Dev loop: `./dev.sh`
+- Build: `./build.sh --qt` (Qt release bundle into `dist/`), `./build.sh --android`
+  (signed native Compose APK into `dist/mailclient-android/`), `./build.sh --all` (both).
+  The retired Flutter app builds with the flutter CLI from `flutter/`. Dev loop: `./dev.sh`
   (Qt) or `./dev.sh --flutter`. Both dev loops use `./data/dev.sqlite`
   (`MAILCLIENT_DB` overrides). Install locally: `./scripts/install-local.sh` (`~/.local`). Never hand-roll `cargo build` output paths in docs; point to the scripts.
 - Flutter: `flutter run -d windows` / `-d linux` from `flutter/` (the Rust core builds as part of it). Regenerate FFI glue with `flutter_rust_bridge_codegen generate` from the repo root.
@@ -316,7 +315,7 @@ trailing command can hide the failure.
 
 1. `cargo fmt --check`, `cargo clippy -p mailcore -- -D warnings`, `cargo test -p mailcore` green.
 2. `scripts/qml-check.sh` green on touched QML (lint gate + headless QML tests + format check; or noted as skipped headless with reason — the format check skips itself without the pinned qmlformat). Qt/WebEngine enum and API names verified against the installed headers or Qt docs — QML misspellings of them fail silently.
-3. Full build, only when packaging itself can change: build scripts, manifests, Gradle files, dependencies or `Cargo.toml` features, bundled resources and icons; or when the user asks for a bundle, or a release is being shipped. The mirrored Flutter version alone is the exception above. Then the affected `./build.sh` target produces a runnable bundle in `dist/` (`--qt` → `dist/mailclient/bin/mailapp`, `--flutter` → `dist/mailclient-flutter/`, `--apk` → `dist/mailclient-apk/`, `--android` → `dist/mailclient-android/`). Otherwise say it was skipped and which fast checks ran instead.
+3. Full build, only when packaging itself can change: build scripts, manifests, Gradle files, dependencies or `Cargo.toml` features, bundled resources and icons; or when the user asks for a bundle, or a release is being shipped. The mirrored Flutter version alone is the exception above. Then the affected `./build.sh` target produces a runnable bundle in `dist/` (`--qt` → `dist/mailclient/bin/mailapp`, `--android` → `dist/mailclient-android/`; a requested Flutter build uses `flutter build linux|apk --release` in `flutter/`). Otherwise say it was skipped and which fast checks ran instead.
 4. `PROJECT.md` status table updated; no secrets/binaries/`dist/` staged.
 5. Cross-frontend features get a duplication check: read both adapters' new
    functions and both UIs' new code side by side. Do they show any logic

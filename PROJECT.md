@@ -141,13 +141,13 @@ Milestone 7 detail — what works and what does not:
   map beyond compose/sync/search-focus shortcuts.
 - **Not verified against a live server**: nothing in the Flutter path has been
   run against a real mailbox yet. `cargo test`, `cargo clippy -D warnings`,
-  `flutter analyze` and `flutter test` are clean, and `./build.sh --flutter`
-  / `--apk` produce runnable release bundles (Linux with `libmailffi.so`,
+  `flutter analyze` and `flutter test` are clean, and `flutter build linux`
+  / `flutter build apk` produce runnable release bundles (Linux with `libmailffi.so`,
   signed Android APK), but a live run needs explicit
   per-run consent (`AGENT.md` §2).
-- **Android APK builds**: `./build.sh --apk` cross-compiles `mailffi` for
+- **Android APK builds**: `flutter build apk --release` cross-compiles `mailffi` for
   arm64-v8a / armeabi-v7a / x86_64 via cargo-ndk and packages a signed release
-  APK into `dist/mailclient-apk/`. Signing reads the gitignored
+  APK into `flutter/build/app/outputs/flutter-apk/`. Signing reads the gitignored
   `flutter/android/key.properties`; the NDK resolves from `ANDROID_NDK_HOME`
   or `<sdk.dir>/ndk/<flutter.ndkVersion>`. TLS is rustls-only (no OpenSSL) so
   the cross-compile works. Secrets on Android live in an app-private
@@ -267,10 +267,9 @@ cache-only so they render immediately.
 ./dev.sh                # Qt dev: debug build + run (uses ./crates/mailapp/qml live)
 ./dev.sh --flutter      # Flutter dev: flutter run -d linux (debug Dart, release Rust core)
 ./build.sh --qt         # Qt release build → dist/mailclient/{bin/mailapp,qml/,resources/}
-./build.sh --flutter    # Flutter release build → dist/mailclient-flutter/{mailclient,lib/,data/}
-./build.sh --apk        # signed Android APK → dist/mailclient-apk/mailclient-<version>-release.apk
-./build.sh --all        # both desktop release bundles (Qt + Flutter Linux)
-./build-android.sh      # native Compose Android release APK → dist/mailclient-android/ (= ./build.sh --android)
+./build.sh --android    # signed native Compose Android APK → dist/mailclient-android/
+./build.sh --all        # both release builds (Qt + native Android)
+./build-android.sh      # same as ./build.sh --android
 ./install-android.sh    # install that APK on a phone/emulator (--build, --serial ID, --launch);
                         # reinstalls over what is there and never uninstalls
 ./scripts/install-local.sh  # copy Qt bundle to ~/.local/{bin,share/mailclient} + install .desktop

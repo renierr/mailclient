@@ -19,9 +19,8 @@ Details: [`PROJECT.md`](PROJECT.md) (goal, architecture, roadmap),
 ./dev.sh                # Qt debug build + run (uses ./crates/mailapp/qml live)
 ./dev.sh --flutter      # Flutter debug run (uses ./data/dev.sqlite)
 ./build.sh --qt         # Qt release bundle -> dist/mailclient/
-./build.sh --flutter    # Flutter Linux release bundle -> dist/mailclient-flutter/
 ./build.sh --android    # signed native Android APK -> dist/mailclient-android/ (see android/README.md)
-./build.sh --apk        # retired Flutter APK -> dist/mailclient-apk/ (see flutter/README.md)
+./build.sh --all        # both of the above
 /scripts/install-local.sh  # install to ~/.local (+ .desktop entry)
 
 cargo test -p mailcore      # backend unit tests

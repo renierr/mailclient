@@ -1,20 +1,17 @@
 #!/usr/bin/env bash
 # Release build + dist bundle assembly.
 #
-# Usage: ./build.sh --qt|--flutter|--apk|--aab|--android|--all  (no default:
-# bare invocation prints usage and builds nothing)
+# Usage: ./build.sh --qt|--android|--all  (no default: bare invocation prints
+# usage and builds nothing)
 #
 # --qt:      cargo build --release -p mailapp
 #            Output: dist/mailclient/{bin/mailapp,qml/,resources/,VERSION}
-# --flutter: flutter build linux --release (the Rust core builds as part of it)
-#            Output: dist/mailclient-flutter/{mailclient,lib/,data/,VERSION}
-# --apk:     flutter build apk --release (signed; needs key.properties)
-#            Output: dist/mailclient-apk/mailclient-<version>-release.apk
-# --aab:     flutter build appbundle --release (signed; needs key.properties)
-#            Output: dist/mailclient-aab/mailclient-<version>-release.aab
-# --android: native Compose Android APK --release (signed; needs key.properties)
+# --android: native Compose Android APK --release (signed; needs android/key.properties)
 #            Output: dist/mailclient-android/mailclient-native-<version>-release.apk
-# --all:     Qt + Flutter Linux desktop bundles
+# --all:     both of the above
+#
+# The retired Flutter app has no target here; build it with the flutter CLI
+# from flutter/ (see flutter/README.md).
 # Works on Linux and in MSYS2/Git Bash on Windows (Qt path, see scripts/qt-env.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,23 +25,12 @@ Usage: ./build.sh <target>
 Available targets:
   --qt, --qml                  Build Qt/QML release bundle
                                Output: dist/mailclient/
-  --flutter, --flutter-linux   Build Flutter Linux desktop release bundle
-                               Output: dist/mailclient-flutter/
-  --apk, --flutter-apk         Build signed Flutter Android APK
-                               Output: dist/mailclient-apk/mailclient-<version>-release.apk
-  --aab, --bundle              Build signed Flutter Android App Bundle (AAB)
-                                Output: dist/mailclient-aab/mailclient-<version>-release.aab
   --android                    Build signed native Compose Android APK
-                                Output: dist/mailclient-android/mailclient-native-<version>-release.apk
-  --all                        Build all desktop targets (Qt + Flutter Linux)
+                               Output: dist/mailclient-android/mailclient-native-<version>-release.apk
+  --all                        Build both (Qt + native Android)
   -h, --help                   Show this help message
 
-Examples:
-  ./build.sh --qt
-  ./build.sh --flutter
-  ./build.sh --apk
-  ./build.sh --aab
-  ./build.sh --android
+The retired Flutter app is built with the flutter CLI (see flutter/README.md).
 EOF
 }
 
@@ -60,14 +46,8 @@ write_version() {
         || echo "unversioned" > "$1/VERSION"
 }
 
-# Versioned dist filenames, e.g. mailclient-0.10.0+5-release.apk. Each reads
-# its own source of truth (AGENTS.md §5 bump order keeps them in step):
-# the Flutter pubspec carries versionName+versionCode as "X.Y.Z+N", the
-# native build.gradle.kts carries them as two fields.
-flutter_version() {
-    grep '^version:' flutter/pubspec.yaml | sed 's/^version: *//;s/[[:space:]]*$//'
-}
-
+# Versioned dist filename, e.g. mailclient-native-0.10.0+5-release.apk, read
+# from the two version fields in the native build.gradle.kts.
 native_version() {
     local name code
     name="$(grep -E '^\s*versionName' android/app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')"
@@ -80,7 +60,7 @@ native_version() {
 # to the public debug key otherwise, and Play Protect flags the result as
 # harmful. Fail loudly instead of shipping that.
 require_keystore() {
-    local props="${1:-flutter/android/key.properties}"
+    local props="$1"
     [ -f "$props" ] || {
         echo "missing $props -- create a release keystore first:" >&2
         echo "  keytool -genkey -v -keystore ~/mailclient-release.jks -alias mailclient -keyalg RSA -keysize 2048 -validity 10000" >&2
@@ -92,11 +72,11 @@ require_keystore() {
     # them, shell comparisons do not).
     store="$(grep -E '^storeFile=' "$props" | cut -d= -f2- | tr -d '\r' || true)"
     # Gradle's file() in app/build.gradle.kts resolves a relative storeFile
-    # against the app module, flutter/android/app/. Absolute paths (POSIX or
-    # a Windows drive letter) are taken as they are.
+    # against the app module next to key.properties (android/app/). Absolute
+    # paths (POSIX or a Windows drive letter) are taken as they are.
     case "$store" in
         /* | [A-Za-z]:*) ;;
-        *) store="flutter/android/app/$store" ;;
+        *) store="$(dirname "$props")/app/$store" ;;
     esac
     [ -n "$store" ] && [ -f "$store" ] || {
         echo "keystore not found at '$store' (storeFile in $props)." >&2
@@ -154,76 +134,6 @@ EOF
     fi
 }
 
-build_flutter() {
-    echo "==> flutter build linux --release"
-    (cd flutter && flutter build linux --release)
-
-    echo "==> assembling dist/mailclient-flutter"
-    bundle="flutter/build/linux/x64/release/bundle"
-    [ -d "$bundle" ] || { echo "expected bundle at $bundle -- build failed?" >&2; exit 1; }
-    if ! rm -rf dist/mailclient-flutter 2>/dev/null; then
-        echo "cannot clear dist/mailclient-flutter -- files are in use." >&2
-        echo "Close the running mailclient and run this again." >&2
-        exit 1
-    fi
-    mkdir -p dist/mailclient-flutter
-    cp -r "$bundle"/* dist/mailclient-flutter/
-    write_version dist/mailclient-flutter
-
-    cat <<'EOF'
-Done. Run it with:
-    ./dist/mailclient-flutter/mailclient
-Bundle layout (lib/libmailffi.so is the Rust core, loaded in-process).
-EOF
-}
-
-build_apk() {
-    require_keystore
-    echo "==> flutter build apk --release"
-    (cd flutter && flutter build apk --release)
-
-    echo "==> assembling dist/mailclient-apk"
-    apk="flutter/build/app/outputs/flutter-apk/app-release.apk"
-    [ -f "$apk" ] || { echo "expected apk at $apk -- build failed?" >&2; exit 1; }
-    if ! rm -rf dist/mailclient-apk 2>/dev/null; then
-        echo "cannot clear dist/mailclient-apk -- files are in use." >&2
-        exit 1
-    fi
-    mkdir -p dist/mailclient-apk
-    cp "$apk" "dist/mailclient-apk/mailclient-$(flutter_version)-release.apk"
-    write_version dist/mailclient-apk
-
-    cat <<EOF
-Done. APK available at:
-    ./dist/mailclient-apk/mailclient-$(flutter_version)-release.apk
-Signed with the release keystore from flutter/android/key.properties.
-EOF
-}
-
-build_aab() {
-    require_keystore
-    echo "==> flutter build appbundle --release"
-    (cd flutter && flutter build appbundle --release)
-
-    echo "==> assembling dist/mailclient-aab"
-    aab="flutter/build/app/outputs/bundle/release/app-release.aab"
-    [ -f "$aab" ] || { echo "expected aab at $aab -- build failed?" >&2; exit 1; }
-    if ! rm -rf dist/mailclient-aab 2>/dev/null; then
-        echo "cannot clear dist/mailclient-aab -- files are in use." >&2
-        exit 1
-    fi
-    mkdir -p dist/mailclient-aab
-    cp "$aab" "dist/mailclient-aab/mailclient-$(flutter_version)-release.aab"
-    write_version dist/mailclient-aab
-
-    cat <<EOF
-Done. AAB bundle available at:
-    ./dist/mailclient-aab/mailclient-$(flutter_version)-release.aab
-Signed with the release keystore from flutter/android/key.properties.
-Ready for upload to Google Play Console.
-EOF
-}
-
 build_android() {
     require_keystore android/key.properties
     echo "==> gradle assembleRelease (native Compose app)"
@@ -256,11 +166,8 @@ EOF
 
 case "$target" in
     --qt | --qml) build_qt ;;
-    --flutter | --flutter-linux) build_flutter ;;
-    --apk | --flutter-apk) build_apk ;;
-    --aab | --flutter-aab | --bundle) build_aab ;;
     --android | --native | --native-apk) build_android ;;
-    --all) build_qt; build_flutter ;;
+    --all) build_qt; build_android ;;
     *)
         echo "Error: Unknown option '$target'" >&2
         echo "" >&2
