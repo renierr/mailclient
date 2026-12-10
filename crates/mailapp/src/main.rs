@@ -73,6 +73,9 @@ fn main() {
     // (account + folder) for the GUI and nudge it (`relay`). A live GUI
     // takes it at once; otherwise this same process boots it below.
     let open_pos = cli.iter().position(|a| a == "--open");
+    if let Some(path) = initial_eml_path(&cli, open_pos) {
+        bridge::set_initial_eml_path(path);
+    }
     if let Some(pos) = open_pos {
         let code = run_open(&cli, pos);
         // 3 = queued but no live window: fall through and boot the GUI,
@@ -90,7 +93,7 @@ fn main() {
         .map(|(_, a)| a)
         .find(|a| a.starts_with("--"))
     {
-        eprintln!("unknown option '{bad}': usage: mailapp [--status | --sync-once [--account <id|email>] | --open <id|email> [folder]] [--json]");
+        eprintln!("unknown option '{bad}': usage: mailapp [file.eml] [--status | --sync-once [--account <id|email>] | --open <id|email> [folder]] [--json]");
         std::process::exit(2);
     }
 
@@ -216,6 +219,20 @@ fn run_open(cli: &[String], pos: usize) -> i32 {
     }
 }
 
+/// First `.eml` file argument, excluding operands belonging to `--open`.
+fn initial_eml_path(cli: &[String], open_pos: Option<usize>) -> Option<PathBuf> {
+    cli.iter().enumerate().find_map(|(i, arg)| {
+        if is_open_operand(cli, open_pos, i) {
+            return None;
+        }
+        let path = mailcore::paths::file_url_to_path(arg);
+        let is_eml = path
+            .extension()
+            .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("eml"));
+        is_eml.then_some(path)
+    })
+}
+
 /// Whether `cli[idx]` belongs to the `--open` group at `open_pos` (the
 /// flag itself plus its account value and optional folder), mirroring the
 /// parsing in [`run_open`]. Keeps the unknown-flag check from tripping on
@@ -256,7 +273,7 @@ fn run_headless(args: &[String]) -> i32 {
             && a != "--json"
             && a != "--account"
     }) {
-        eprintln!("usage: mailapp [--status | --sync-once [--account <id|email>] | --open <id|email> [folder]] [--json]");
+        eprintln!("usage: mailapp [file.eml] [--status | --sync-once [--account <id|email>] | --open <id|email> [folder]] [--json]");
         return 2;
     }
 

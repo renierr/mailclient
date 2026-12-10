@@ -311,6 +311,15 @@ pub mod qobject {
         #[qinvokable]
         fn reader_document(&self, body: &QString, options_json: &QString) -> QString;
 
+        /// Render a standalone `.eml` file as a sanitized reader document.
+        /// Returns `{ok, document}` or `{ok:false, error}` JSON.
+        #[qinvokable]
+        fn render_eml_file(&self, path: &QString, allow_remote: bool) -> QString;
+
+        /// A `.eml` file named on the command line at startup, take-once.
+        #[qinvokable]
+        fn take_initial_eml_file(&self) -> QString;
+
         /// A clicked link split for the examine dialog, and whether it may be
         /// opened at all, as JSON (`mailcore::html::link_info`: `safe`,
         /// `scheme`, `host`, `path`).
@@ -993,6 +1002,28 @@ pub(crate) fn shared_db() -> Result<&'static mailcore::Db, String> {
         let _ = cell.set(db);
         Ok(db)
     })
+}
+
+static INITIAL_EML_PATH: std::sync::OnceLock<std::sync::Mutex<Option<String>>> =
+    std::sync::OnceLock::new();
+
+fn initial_eml_path_slot() -> &'static std::sync::Mutex<Option<String>> {
+    INITIAL_EML_PATH.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// Queue a `.eml` file passed on the command line for QML to open.
+pub fn set_initial_eml_path(path: std::path::PathBuf) {
+    if let Ok(mut slot) = initial_eml_path_slot().lock() {
+        *slot = Some(path.to_string_lossy().into_owned());
+    }
+}
+
+fn take_initial_eml_path_value() -> String {
+    initial_eml_path_slot()
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+        .unwrap_or_default()
 }
 
 /// Backing Rust struct for the `Bridge` QObject.

@@ -11,6 +11,7 @@ pub mod combined_inbox;
 pub mod compose;
 mod content_line;
 pub mod db;
+pub mod eml;
 pub mod error;
 pub mod export;
 pub mod feed;

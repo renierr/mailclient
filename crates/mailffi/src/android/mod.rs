@@ -27,6 +27,7 @@ mod attachments;
 mod checks;
 mod composer;
 mod contacts;
+mod eml;
 mod export;
 mod folders;
 mod jobs;

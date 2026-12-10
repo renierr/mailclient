@@ -125,6 +125,11 @@ ApplicationWindow {
         id: backend
     }
 
+    EmlViewer {
+        id: emlViewer
+        backend: backend
+    }
+
     SettingsBridge {
         id: appSettings
     }
@@ -1358,6 +1363,11 @@ ApplicationWindow {
             console.warn(relay);
         appSettings.load();
         root.narrowPane = appSettings.start_view === "inbox" ? "list" : "folders";
+        var initialEml = backend.take_initial_eml_file();
+        if (initialEml !== "") {
+            emlViewer.openFile(initialEml);
+            return;
+        }
         var r = reloadAll();
         root.armDueTimer();
         if (backend.account_count === 0) {
@@ -1390,6 +1400,10 @@ ApplicationWindow {
     Shortcut {
         sequences: ["Ctrl+N"]
         onActivated: composer.openBlank()
+    }
+    Shortcut {
+        sequences: ["Ctrl+O"]
+        onActivated: emlViewer.openPicker()
     }
     Shortcut {
         sequences: ["Ctrl+R", "F5"]

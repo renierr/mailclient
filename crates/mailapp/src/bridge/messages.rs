@@ -299,6 +299,25 @@ impl qobject::Bridge {
         qstring(&files::file_name_of(&url.to_string()))
     }
 
+    pub fn take_initial_eml_file(&self) -> QString {
+        qstring(&super::take_initial_eml_path_value())
+    }
+
+    pub fn render_eml_file(&self, path: &QString, allow_remote: bool) -> QString {
+        let path = mailcore::paths::file_url_to_path(&path.to_string());
+        let rendered = match mailcore::eml::render_eml_file(&path, allow_remote) {
+            Ok(document) => serde_json::json!({
+                "ok": true,
+                "document": document,
+            }),
+            Err(error) => serde_json::json!({
+                "ok": false,
+                "error": error.to_string(),
+            }),
+        };
+        qstring(&rendered.to_string())
+    }
+
     pub fn reader_document(&self, body: &QString, options_json: &QString) -> QString {
         let o: serde_json::Value =
             serde_json::from_str(&options_json.to_string()).unwrap_or_default();

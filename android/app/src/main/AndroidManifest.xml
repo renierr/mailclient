@@ -73,6 +73,38 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Standalone RFC 5322 `.eml` files. Source apps vary between
+                 message/rfc822, message/global, application/octet-stream
+                 and an `.eml` name; MainActivity re-checks what it got. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="message/rfc822"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="message/global"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/eml"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/rfc822"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:pathPattern=".*\\.eml"/>
+                <data android:pathPattern=".*\\.EML"/>
+            </intent-filter>
             <!-- Static Compose shortcut; the inbox ones are dynamic
                  (MailShortcuts). -->
             <meta-data
@@ -81,8 +113,10 @@
         </activity>
         <!-- New mail begun in another app: a mailto: link (VIEW / SENDTO,
              which also lists the app as a mail app) or a share (SEND,
-             SEND_MULTIPLE, any type). Hands over to MainActivity in the
-             app's own task (ComposeEntryActivity.kt). -->
+             SEND_MULTIPLE, any type). A lone shared `.eml` opens the
+             standalone viewer; other shares hand over to the composer.
+             Hands over to MainActivity in the app's own task
+             (ComposeEntryActivity.kt). -->
         <activity
             android:name=".ComposeEntryActivity"
             android:exported="true"

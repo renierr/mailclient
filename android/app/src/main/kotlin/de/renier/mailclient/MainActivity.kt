@@ -1,6 +1,7 @@
 package de.renier.mailclient
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.renier.mailclient.ui.MailApp
+import de.renier.mailclient.ui.reader.EmlViewerScreen
 
 // The one activity of the native Android frontend: every screen, the reader
 // included, is a pane of the Compose shell. Notification taps and launcher
@@ -20,6 +22,10 @@ class MainActivity : ComponentActivity() {
     // A notification tap or launcher shortcut, consumed by the shell once
     // its lists are up.
     private var openPayload by mutableStateOf<String?>(null)
+
+    // A standalone `.eml` opened from another app or the OS. Independent of
+    // mailbox accounts; rendering happens in mailcore.
+    private var emlUri by mutableStateOf<Uri?>(null)
 
     // The screen-lock page AppLock falls back to (Android 9, no fingerprint).
     private lateinit var screenLock: ActivityResultLauncher<Intent>
@@ -33,10 +39,15 @@ class MainActivity : ComponentActivity() {
         AppLock.attach(this)
         handleIntent(intent)
         setContent {
-            MailApp(
-                openPayload = openPayload,
-                onConsumeOpen = { openPayload = null },
-            )
+            val standaloneEml = emlUri
+            if (standaloneEml != null) {
+                EmlViewerScreen(uri = standaloneEml, onClose = { emlUri = null })
+            } else {
+                MailApp(
+                    openPayload = openPayload,
+                    onConsumeOpen = { openPayload = null },
+                )
+            }
         }
     }
 
@@ -78,8 +89,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == MailNotifier.ACTION_OPEN) {
-            openPayload = intent.getStringExtra(MailNotifier.EXTRA_PAYLOAD)
+        if (intent == null) return
+        when {
+            intent.action == ACTION_OPEN_EML && intent.data != null -> {
+                emlUri = intent.data
+                openPayload = null
+            }
+            intent.action == Intent.ACTION_VIEW && intent.data != null &&
+                EmlIntent.isEml(this, intent, intent.data!!) -> {
+                emlUri = intent.data
+                openPayload = null
+            }
+            intent.action == MailNotifier.ACTION_OPEN -> {
+                emlUri = null
+                openPayload = intent.getStringExtra(MailNotifier.EXTRA_PAYLOAD)
+            }
+            intent.action == Intent.ACTION_MAIN -> emlUri = null
         }
+    }
+
+    companion object {
+        const val ACTION_OPEN_EML = "de.renier.mailclient.OPEN_EML"
     }
 }

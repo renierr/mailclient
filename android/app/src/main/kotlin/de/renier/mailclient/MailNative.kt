@@ -93,6 +93,10 @@ object MailNative {
     // Re-sanitized HTML with remote images kept — the "show once" path.
     @JvmStatic external fun readerMessageHtml(folderId: Long, uid: Int, allowRemote: Boolean): String
 
+    // A standalone RFC 5322 `.eml` rendered by mailcore; no mailbox row.
+    // `{ok, document}` or `{ok:false, error}` JSON.
+    @JvmStatic external fun renderEml(eml: ByteArray, allowRemote: Boolean): String
+
     // What an empty message list says (core words for every case).
     @JvmStatic external fun emptyListText(
         searching: Boolean,

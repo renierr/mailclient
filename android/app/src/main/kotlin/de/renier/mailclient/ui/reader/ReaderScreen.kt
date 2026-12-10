@@ -686,7 +686,7 @@ private fun HeadersDialog(h: JSONObject, onDismiss: () -> Unit) {
 
 // The core decides the paint (theme / original / darkened) and the colours
 // it writes the page in; only the theme's colours come from here.
-private fun pagePaint(colored: Boolean, dark: Boolean, keepOriginal: Boolean, theme: List<Int>): PagePaint {
+internal fun pagePaint(colored: Boolean, dark: Boolean, keepOriginal: Boolean, theme: List<Int>): PagePaint {
     val paint = runCatching { MailNative.readerPaint(colored, dark, keepOriginal) }.getOrDefault("theme")
     val p = runCatching { JSONObject(MailNative.readerPalette(paint, theme[0], theme[1], theme[2], theme[3], theme[4])) }
         .getOrNull()

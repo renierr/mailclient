@@ -2,8 +2,9 @@
 Type=Application
 Name=Mailclient
 Comment=Modern mail client (Rust + QML)
-Exec=@HOME@/.local/bin/mailapp
+Exec=@HOME@/.local/bin/mailapp %f
 Icon=@HOME@/.local/share/mailclient/resources/mailclient.svg
 Terminal=false
 Categories=Network;Email;Office;
+MimeType=message/rfc822;message/global;application/eml;application/rfc822;
 StartupWMClass=mailapp

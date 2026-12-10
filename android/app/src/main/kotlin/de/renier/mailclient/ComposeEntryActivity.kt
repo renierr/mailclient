@@ -40,6 +40,12 @@ class ComposeEntryActivity : Activity() {
         } else {
             emptyList()
         }
+        // A shared `.eml` is a message to read, not a file to attach to a
+        // new outgoing mail. Other shares retain the existing composer path.
+        if (files.size == 1 && EmlIntent.isEml(this, source, files.first())) {
+            openEml(files.first())
+            return
+        }
         val payload = JSONObject()
             .put("request", request)
             .put("files", JSONArray(files.map { it.toString() }))
@@ -54,6 +60,15 @@ class ComposeEntryActivity : Activity() {
             open.clipData = clip
             open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        startActivity(open)
+    }
+
+    private fun openEml(uri: Uri) {
+        val open = Intent(this, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_EML)
+            .setData(uri)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        open.clipData = ClipData.newRawUri(null, uri)
         startActivity(open)
     }
 
