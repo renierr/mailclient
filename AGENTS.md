@@ -232,7 +232,7 @@ it needs the same ask.
   a sequence each adapter assembles itself. If you notice you are writing the
   same `if`/loop/format in QML and Kotlin, or in `mailapp` and `mailffi`, stop
   and move it down.
-- Tests: `cargo test --workspace` (plus `flutter test` in `flutter/` when Flutter changed beyond the mirrored version). QML smoke: `qml6 qml/Main.qml` or `qmllint qml/*.qml` if no display.
+- Tests: per touched layer, as in §7 ("Check cost"); `cargo test --workspace` only for releases or on request (plus `flutter test` in `flutter/` when Flutter changed beyond the mirrored version). QML smoke: `qml6 qml/Main.qml` or `qmllint qml/*.qml` if no display.
 - Debugging crashes on Omarchy: load the `diagnose-crash` skill path (systemd-coredump) — do not guess.
 - Desktop integration files live in `resources/` (`.desktop`, icons). Install script links them; do not hardcode `$HOME` in code — use `directories`.
 
@@ -278,12 +278,36 @@ signing), not a compile check: it costs minutes where these cost seconds.
 | Changed | Fast check |
 |---|---|
 | `mailcore` | item 1 |
-| `mailapp` Rust (bridge) | `cargo clippy -p mailapp -- -D warnings` + `cargo test -p mailapp` (needs qmake on `PATH`; on Windows `source scripts/qt-env.sh` in the same shell) |
-| QML | item 2 |
+| `mailapp` Rust (bridge) | `cargo clippy -p mailapp --all-targets -- -D warnings` (needs qmake on `PATH`; on Windows `source scripts/qt-env.sh` in the same shell). Add `cargo test -p mailapp` only when the diff touches code that a mailapp `#[cfg(test)]` module covers (e.g. `main.rs` argument handling) or adds such tests; otherwise say it was skipped |
+| QML only | item 2. No cargo command: QML is linted and tested by `qml-check.sh`, and a cargo run would only recompile the embedded copy (see "Check cost") |
 | `mailffi`, shared and FRB code | `cargo clippy -p mailffi -- -D warnings` |
 | `mailffi/src/android/` (JNI) | `cargo ndk -t arm64-v8a clippy -p mailffi -- -D warnings`, with `ANDROID_NDK_HOME` at the NDK pinned as `ndkVersion` in `android/app/build.gradle.kts`. Host clippy skips this module: it is `cfg(target_os = "android")` |
 | Kotlin/Compose | `./gradlew :app:compileDebugKotlin` from `android/`. It compiles Kotlin without the cargo-ndk build, which is wired only to the JNI-lib merge tasks |
 | Dart | `flutter analyze` + `flutter test` in `flutter/` |
+
+**Check cost.** Know what each command really costs before running it:
+
+- `mailcore` fmt + clippy + tests: seconds. Run them freely after a `mailcore` change.
+- Any `mailapp` cargo command after a change to QML, `build.rs` or a
+  `#[cxx_qt::bridge]` file: about 45 s. cxx-qt's build script then reruns
+  moc, qmlcachegen and the C++ compiler for every QML file, around 60
+  translation units. `cargo clippy` and `cargo build`/`cargo test` keep
+  separate build-script outputs, so running both pays this twice. A plain
+  Rust edit in `mailapp` or `mailcore` does not rerun the build script and
+  costs seconds.
+- Gradle, `cargo ndk` and `./build.sh`: minutes.
+
+Rules that follow from this:
+
+- Run each needed check **once**, after the batch of edits is finished, not
+  after every edit. Re-run only what failed, or what a later edit touched.
+- Never run `cargo build` as an extra check on top of clippy. Never run
+  `cargo test --workspace` or a whole-project sweep unless the user asks or a
+  release is being shipped. Never run `./dev.sh` to "see if it starts".
+- Narrow a test run when that is enough: run `cargo test -p mailcore <module>`
+  while iterating, and the unfiltered `cargo test -p mailcore` once at the end.
+- Do not repeat a check the user just ran or reported on.
+- In the final report, list which checks ran and which were skipped and why.
 
 A Kotlin edit that calls a new JNI extern needs both the JNI row and the
 Kotlin row; neither checks the other side. Judge a Gradle run by its log
