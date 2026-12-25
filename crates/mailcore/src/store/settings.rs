@@ -713,6 +713,20 @@ pub fn max_attachment_bytes(db: &Db) -> Option<u64> {
     }
 }
 
+/// Attachment byte cap used when parsing received mail or downloading
+/// attachments. Never shrinks below the built-in default (lowering the
+/// outgoing limit must not drop attachments in mail that already arrived),
+/// while raising or disabling it (`0`) lets larger attachments through.
+pub fn reader_attachment_limit(db: &Db) -> usize {
+    match max_attachment_bytes(db) {
+        None => usize::MAX,
+        Some(limit) => {
+            let configured = usize::try_from(limit).unwrap_or(usize::MAX);
+            crate::sync::imap::MAX_ATTACHMENT_BYTES.max(configured)
+        }
+    }
+}
+
 /// Inline image limits `(single_image_bytes, per_message_total_bytes)` used
 /// when reading received mail or reopening drafts. Never shrinks below the
 /// built-in defaults (lowering outgoing limits must not hide images in mail

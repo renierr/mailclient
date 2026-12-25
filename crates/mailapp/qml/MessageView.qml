@@ -149,9 +149,14 @@ Rectangle {
 
     function loadShownHtml() {
         if (root.isHtml && bodyLoader.item) {
+            var url = root.wrapDocUrl(root.shownHtml);
+            if (url === "")
+                return;
             root.webLoading = true;
             root.htmlScrollY = 0;
-            bodyLoader.item.loadHtml(root.wrapDoc(root.shownHtml), "");
+            bodyLoader.item.url = url;
+        } else if (root.backend && root.backend.clear_reader_document) {
+            root.backend.clear_reader_document(0);
         }
     }
 
@@ -348,27 +353,27 @@ Rectangle {
     }
 
     // The document around the sanitized body is mailcore's
-    // (`html::reader::document`: CSP, base CSS, dark rewrite, width fitting),
-    // the same one the Flutter reader shows. Only the scrollbar styling and
-    // the header spacer's height are Qt's.
-    function wrapDoc(inner) {
+    // (`html::reader::document`: CSP, base CSS, dark rewrite, width fitting).
+    // Served through the in-memory `mcview://` URL scheme handler (slot 0) so
+    // large inline images never hit QtWebEngine's 2 MiB `loadHtml()` URL cap.
+    function wrapDocUrl(inner) {
         if (!root.backend)
             return "";
-        return root.backend.reader_document(inner, JSON.stringify({
-                                                                      "paint": root.paintMode,
-                                                                      "theme": root.themeColors(),
-                                                                      // Room for the header block, which overlays the
-                                                                      // top of the page and scrolls with it (see
-                                                                      // `syncSpacer`).
-                                                                      "top_space": Math.ceil(headerBlock.height),
-                                                                      "allow_remote": root.effectiveAutoLoad(),
-                                                                      // Reader text size on top of the interface scale.
-                                                                      "scale": Theme.uiScale
-                                                                               * root.backend.reader_text_scale(
-                                                                                   root.readerFont),
-                                                                      "fit": root.fitLayout,
-                                                                      "extra_css": Theme.webScrollbarCss()
-                                                                  }));
+        return root.backend.reader_document_url(0, inner, JSON.stringify({
+                                                                             "paint": root.paintMode,
+                                                                             "theme": root.themeColors(),
+                                                                             // Room for the header block, which overlays the
+                                                                             // top of the page and scrolls with it (see
+                                                                             // `syncSpacer`).
+                                                                             "top_space": Math.ceil(headerBlock.height),
+                                                                             "allow_remote": root.effectiveAutoLoad(),
+                                                                             // Reader text size on top of the interface scale.
+                                                                             "scale": Theme.uiScale
+                                                                                      * root.backend.reader_text_scale(
+                                                                                          root.readerFont),
+                                                                             "fit": root.fitLayout,
+                                                                             "extra_css": Theme.webScrollbarCss()
+                                                                         }));
     }
 
     // Typed handle on the loaded HTML body (the Loader's `item` is a plain
@@ -1126,14 +1131,18 @@ Rectangle {
             // browser / mail client or land in the examine dialog first
             // (default per `link_click_action`).
             onNavigationRequested: request => {
-                if (request.navigationType === WebEngineNavigationRequest.TypedNavigation) {
+                var u = request.url.toString();
+                if (u.indexOf("mcview://doc/") === 0 && (request.navigationType
+                                                         === WebEngineNavigationRequest.TypedNavigation
+                                                         || request.navigationType
+                                                         === WebEngineNavigationRequest.OtherNavigation)) {
                     request.accept();
                     return;
                 }
                 request.reject();
                 if (request.navigationType !== WebEngineNavigationRequest.LinkClickedNavigation)
                     return;
-                root.handleLinkUrl(request.url.toString());
+                root.handleLinkUrl(u);
             }
 
             // Middle-click / Ctrl+click asks for a new window instead of a

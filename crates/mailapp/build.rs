@@ -123,9 +123,11 @@ fn main() {
             .qml_file("qml/components/AppDialog.qml"),
     )
     .file("src/bridge.rs")
+    .cpp_file("src/reader_scheme.cpp")
     .qt_module("Quick")
     .qt_module("QuickControls2")
     .qt_module("Network")
+    .qt_module("WebEngineCore")
     .qt_module("WebEngineQuick")
     // The bundled icon font, embedded next to the QML that loads it:
     // `qrc:/qt/qml/Mailclient/qml/fonts/…`, so the FontLoader's relative

@@ -319,6 +319,18 @@ pub mod qobject {
         #[qinvokable]
         fn reader_document(&self, body: &QString, options_json: &QString) -> QString;
 
+        /// Build the reader document like `reader_document`, store its UTF-8
+        /// bytes in the in-memory `mcview://` URL scheme handler under `slot`,
+        /// and return its `mcview://doc/<slot>/<gen>` URL. Avoids QtWebEngine's
+        /// 2 MiB `loadHtml()` data-URL limit for mails with large inline images.
+        #[qinvokable]
+        fn reader_document_url(&self, slot: i32, body: &QString, options_json: &QString)
+            -> QString;
+
+        /// Release the stored `mcview://` document for `slot`.
+        #[qinvokable]
+        fn clear_reader_document(&self, slot: i32);
+
         /// Render a standalone `.eml` file off the GUI thread
         /// (`mailcore::eml::render_eml_file`). Answers with `eml_rendered`
         /// carrying the same `request` and `{ok, document}` or

@@ -408,7 +408,18 @@ pub fn take_for_edit(
                 "this entry has no message data left; send it again by hand".into(),
             )
         })?;
-    let (m, parts) = crate::sync::imap::parse_to_new(account_id, 0, 0, &[], raw, true)?;
+    let max_att = crate::store::settings::reader_attachment_limit(db);
+    let (max_single, max_total) = crate::store::settings::reader_inline_limits(db);
+    let (m, parts) = crate::sync::imap::parse_to_new_with_limits(
+        account_id,
+        0,
+        0,
+        &[],
+        raw,
+        true,
+        max_att,
+        max_single,
+    )?;
     let images: Vec<crate::html::InlineImage> = parts
         .iter()
         .filter(|p| p.is_inline)
@@ -420,7 +431,6 @@ pub fn take_for_edit(
             })
         })
         .collect();
-    let (max_single, max_total) = crate::store::settings::reader_inline_limits(db);
     let editor_html = match m.body_html.as_deref().filter(|h| !h.trim().is_empty()) {
         Some(html) => {
             crate::html::inline_cid_images_with_limits(

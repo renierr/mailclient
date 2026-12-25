@@ -22,6 +22,7 @@
 
 pub mod bridge;
 pub mod platform;
+pub mod reader_scheme;
 pub mod relay;
 
 use std::path::{Path, PathBuf};
@@ -132,8 +133,12 @@ fn main() {
     // styling of its own, so qml/Theme.qml is fully in charge and both
     // platforms render identically.
     QQuickStyle::set_style(&QString::from("Basic"));
+    // Custom URL scheme for reader HTML documents must be registered before
+    // QGuiApplication / Chromium initializes.
+    reader_scheme::register();
 
     let mut app = QGuiApplication::new();
+    reader_scheme::install();
     let mut engine = QQmlApplicationEngine::new();
     if let Some(engine) = engine.as_mut() {
         engine.load(&url);

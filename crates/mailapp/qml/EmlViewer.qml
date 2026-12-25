@@ -82,25 +82,29 @@ AppDialog {
     }
 
     function renderDocument() {
-        if (!root.webView || !root.isHtml || !root.backend)
+        if (!root.webView || !root.isHtml || !root.backend) {
+            if (root.backend && root.backend.clear_reader_document)
+                root.backend.clear_reader_document(1);
+            return;
+        }
+        var url = root.backend.reader_document_url(1, root.message.body_html, JSON.stringify({
+                                                                                                 "paint": root.paintMode,
+                                                                                                 "theme": root.themeColors(
+                                                                                                              ),
+                                                                                                 "allow_remote":
+                                                                                                 root.allowRemote,
+                                                                                                 "top_space": Math.ceil(
+                                                                                                                  headerBlock.height),
+                                                                                                 "scale": Theme.uiScale,
+                                                                                                 "fit": true,
+                                                                                                 "extra_css":
+                                                                                                 Theme.webScrollbarCss()
+                                                                                             }));
+        if (url === "")
             return;
         root.webLoading = true;
         root.htmlScrollY = 0;
-        root.webView.loadHtml(root.backend.reader_document(root.message.body_html, JSON.stringify({
-                                                                                                      "paint": root.paintMode,
-                                                                                                      "theme": root.themeColors(
-                                                                                                                   ),
-                                                                                                      "allow_remote":
-                                                                                                      root.allowRemote,
-                                                                                                      "top_space":
-                                                                                                      Math.ceil(
-                                                                                                          headerBlock.height),
-                                                                                                      "scale": Theme.uiScale,
-                                                                                                      "fit": true,
-                                                                                                      "extra_css":
-                                                                                                      Theme.webScrollbarCss(
-                                                                                                          )
-                                                                                                  })), "");
+        root.webView.url = url;
     }
 
     // Keep the document's top spacer as tall as the header overlay and
@@ -148,6 +152,10 @@ AppDialog {
 
     onMessageChanged: Qt.callLater(root.renderDocument)
     onAllowRemoteChanged: root.reload()
+    onClosed: {
+        if (root.backend && root.backend.clear_reader_document)
+            root.backend.clear_reader_document(1);
+    }
 
     Connections {
         target: Theme
@@ -317,16 +325,21 @@ AppDialog {
                     root.syncSpacer();
                 }
             }
-            // Only our own loadHtml may navigate; a clicked link lands in
-            // the examine dialog, nothing else leaves the page.
+            // Only our own in-memory `mcview://` document may navigate; a
+            // clicked link lands in the examine dialog, nothing else leaves
+            // the page.
             onNavigationRequested: request => {
-                if (request.navigationType === WebEngineNavigationRequest.TypedNavigation) {
+                var u = request.url.toString();
+                if (u.indexOf("mcview://doc/") === 0 && (request.navigationType
+                                                         === WebEngineNavigationRequest.TypedNavigation
+                                                         || request.navigationType
+                                                         === WebEngineNavigationRequest.OtherNavigation)) {
                     request.accept();
                     return;
                 }
                 request.reject();
                 if (request.navigationType === WebEngineNavigationRequest.LinkClickedNavigation)
-                    root.handleLinkUrl(request.url.toString());
+                    root.handleLinkUrl(u);
             }
             onNewWindowRequested: request => {
                 root.handleLinkUrl(request.requestedUrl.toString());

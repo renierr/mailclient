@@ -277,11 +277,14 @@ impl ImapSync {
             }
         }
 
+        let max_att = crate::store::settings::reader_attachment_limit(db);
+        let (max_inline, _) = crate::store::settings::reader_inline_limits(db);
         for chunk in missing.chunks(FETCH_CHUNK) {
             let messages_data = session.uid_fetch_messages(chunk).await?;
             for (uid, flags, raw) in messages_data {
-                let (mut parsed, files) =
-                    parse_to_new(account.id, folder_id, uid, &flags, &raw, false)?;
+                let (mut parsed, files) = parse_to_new_with_limits(
+                    account.id, folder_id, uid, &flags, &raw, false, max_att, max_inline,
+                )?;
                 if is_trash {
                     parsed.is_read = true;
                 }
@@ -423,11 +426,14 @@ impl ImapSync {
         let mut missing_sorted = missing;
         missing_sorted.sort_unstable();
 
+        let max_att = crate::store::settings::reader_attachment_limit(db);
+        let (max_inline, _) = crate::store::settings::reader_inline_limits(db);
         for chunk in missing_sorted.chunks(FETCH_CHUNK) {
             let messages_data = session.uid_fetch_messages(chunk).await?;
             for (uid, flags, raw) in messages_data {
-                let (parsed, files) =
-                    parse_to_new(account.id, folder_id, uid, &flags, &raw, false)?;
+                let (parsed, files) = parse_to_new_with_limits(
+                    account.id, folder_id, uid, &flags, &raw, false, max_att, max_inline,
+                )?;
                 let id = messages::upsert(db, &parsed)?;
                 collect_contacts_from_headers(
                     db,
@@ -488,7 +494,15 @@ impl ImapSync {
         let parsed = mail_parser::MessageParser::default()
             .parse(&raw)
             .ok_or_else(|| StoreError::InvalidInput("parse failed".to_string()))?;
-        let files = extract_attachments(&parsed, true, real_html_body(&parsed).as_deref());
+        let max_att = crate::store::settings::reader_attachment_limit(db);
+        let (max_inline, _) = crate::store::settings::reader_inline_limits(db);
+        let files = extract_attachments_with_limits(
+            &parsed,
+            true,
+            real_html_body(&parsed).as_deref(),
+            max_att,
+            max_inline,
+        );
         let stored = files.len() as u64;
         store_attachments(db, message_id, files)?;
         // Body images never raise the flag: a mail of only `cid:`-shown

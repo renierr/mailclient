@@ -35,8 +35,8 @@ use crate::sync::traits::{SyncProvider, SyncReport};
 use super::{
     folders::discover_folders,
     parse::{
-        collect_contacts_from_headers, extract_attachments, flag_state, parse_to_new,
-        real_html_body, store_attachment_meta, store_attachments,
+        collect_contacts_from_headers, extract_attachments_with_limits, flag_state,
+        parse_to_new_with_limits, real_html_body, store_attachment_meta, store_attachments,
     },
     roles::{is_already_exists, normalize_folder_path},
     search::search_recent_uids,

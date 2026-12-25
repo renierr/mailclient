@@ -335,35 +335,26 @@ impl qobject::Bridge {
     }
 
     pub fn reader_document(&self, body: &QString, options_json: &QString) -> QString {
-        let o: serde_json::Value =
-            serde_json::from_str(&options_json.to_string()).unwrap_or_default();
-        let flag = |k: &str| {
-            o.get(k)
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false)
-        };
-        let extra_css = o
-            .get("extra_css")
-            .and_then(|v| v.as_str())
-            .unwrap_or_default();
-        let options = reader::DocumentOptions {
-            paint: reader::Paint::parse(
-                o.get("paint").and_then(|v| v.as_str()).unwrap_or_default(),
-            ),
-            theme: reader_theme(o.get("theme").unwrap_or(&serde_json::Value::Null)),
-            allow_remote: flag("allow_remote"),
-            top_space: o
-                .get("top_space")
-                .and_then(serde_json::Value::as_f64)
-                .map_or(0, |v| v.max(0.0).ceil() as u32),
-            scale: o
-                .get("scale")
-                .and_then(serde_json::Value::as_f64)
-                .unwrap_or(1.0) as f32,
-            fit: flag("fit"),
-            extra_css,
-        };
-        qstring(&reader::document(&body.to_string(), &options))
+        qstring(&build_reader_document(
+            &body.to_string(),
+            &options_json.to_string(),
+        ))
+    }
+
+    pub fn reader_document_url(
+        &self,
+        slot: i32,
+        body: &QString,
+        options_json: &QString,
+    ) -> QString {
+        let html = build_reader_document(&body.to_string(), &options_json.to_string());
+        let slot = u32::try_from(slot.max(0)).unwrap_or(0);
+        qstring(&crate::reader_scheme::store_html(slot, &html))
+    }
+
+    pub fn clear_reader_document(&self, slot: i32) {
+        let slot = u32::try_from(slot.max(0)).unwrap_or(0);
+        crate::reader_scheme::clear(slot);
     }
 
     pub fn link_info_json(&self, url: &QString) -> QString {
@@ -746,6 +737,35 @@ fn reader_theme(v: &serde_json::Value) -> reader::Palette {
         css("quote"),
         css("rule"),
     )
+}
+
+fn build_reader_document(body: &str, options_json: &str) -> String {
+    let o: serde_json::Value = serde_json::from_str(options_json).unwrap_or_default();
+    let flag = |k: &str| {
+        o.get(k)
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+    };
+    let extra_css = o
+        .get("extra_css")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
+    let options = reader::DocumentOptions {
+        paint: reader::Paint::parse(o.get("paint").and_then(|v| v.as_str()).unwrap_or_default()),
+        theme: reader_theme(o.get("theme").unwrap_or(&serde_json::Value::Null)),
+        allow_remote: flag("allow_remote"),
+        top_space: o
+            .get("top_space")
+            .and_then(serde_json::Value::as_f64)
+            .map_or(0, |v| v.max(0.0).ceil() as u32),
+        scale: o
+            .get("scale")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(1.0) as f32,
+        fit: flag("fit"),
+        extra_css,
+    };
+    reader::document(body, &options)
 }
 
 /// Standalone `.eml` work: local file reads and parsing only, no network,

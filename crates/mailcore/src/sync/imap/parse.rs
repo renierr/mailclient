@@ -26,6 +26,7 @@ pub(crate) fn flag_state(flags: &[Flag<'static>]) -> (bool, bool, bool) {
     (read, starred, draft)
 }
 
+#[cfg(test)]
 pub(crate) fn parse_to_new(
     account_id: i64,
     folder_id: i64,
@@ -33,6 +34,29 @@ pub(crate) fn parse_to_new(
     flags: &[Flag<'static>],
     raw: &[u8],
     with_bytes: bool,
+) -> Result<(NewMessage, Vec<NewAttachment>)> {
+    parse_to_new_with_limits(
+        account_id,
+        folder_id,
+        uid,
+        flags,
+        raw,
+        with_bytes,
+        MAX_ATTACHMENT_BYTES,
+        MAX_INLINE_IMAGE_BYTES,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn parse_to_new_with_limits(
+    account_id: i64,
+    folder_id: i64,
+    uid: u32,
+    flags: &[Flag<'static>],
+    raw: &[u8],
+    with_bytes: bool,
+    max_attachment_bytes: usize,
+    max_inline_image_bytes: usize,
 ) -> Result<(NewMessage, Vec<NewAttachment>)> {
     let parsed = mail_parser::MessageParser::default()
         .parse(raw)
@@ -66,7 +90,13 @@ pub(crate) fn parse_to_new(
     // `extract_attachments` marks `cid:`-shown parts inline (even under
     // `Content-Disposition: attachment`, as newsletters send logos), so the
     // same image neither lists as a file nor raises the flag.
-    let files = extract_attachments(&parsed, with_bytes, body_html.as_deref());
+    let files = extract_attachments_with_limits(
+        &parsed,
+        with_bytes,
+        body_html.as_deref(),
+        max_attachment_bytes,
+        max_inline_image_bytes,
+    );
     // `attachment_count` is the untruncated part total, so parts skipped
     // above (over the count/size caps) still raise the flag — while a mail
     // of only body images does not.
@@ -145,6 +175,22 @@ pub(crate) fn extract_attachments(
     with_bytes: bool,
     body_html: Option<&str>,
 ) -> Vec<NewAttachment> {
+    extract_attachments_with_limits(
+        parsed,
+        with_bytes,
+        body_html,
+        MAX_ATTACHMENT_BYTES,
+        MAX_INLINE_IMAGE_BYTES,
+    )
+}
+
+pub(crate) fn extract_attachments_with_limits(
+    parsed: &mail_parser::Message<'_>,
+    with_bytes: bool,
+    body_html: Option<&str>,
+    max_attachment_bytes: usize,
+    max_inline_image_bytes: usize,
+) -> Vec<NewAttachment> {
     use mail_parser::{MimeHeaders, PartType};
     let mut out = Vec::new();
     let shown = crate::html::BodyImages::of(body_html);
@@ -155,7 +201,7 @@ pub(crate) fn extract_attachments(
             PartType::Message(nested) => nested.raw_message.len(),
             PartType::Multipart(_) => 0,
         };
-        if len > MAX_ATTACHMENT_BYTES {
+        if len > max_attachment_bytes {
             continue;
         }
         if len == 0 {
@@ -171,7 +217,7 @@ pub(crate) fn extract_attachments(
         });
         let content_id = part.content_id().map(str::to_string);
         let data: Option<Vec<u8>> = if with_bytes
-            || is_inline_image(&content_id, &mime_type, len)
+            || is_inline_image(&content_id, &mime_type, len, max_inline_image_bytes)
             || is_preview_part(part.attachment_name(), mime_type.as_deref(), len)
         {
             match &part.body {
@@ -227,10 +273,15 @@ pub(crate) fn store_attachments(db: &Db, message_id: i64, files: Vec<NewAttachme
 /// A part the HTML body can show by `cid:`. Its bytes are kept at sync time
 /// even though other attachments store metadata only: the full message is
 /// already in memory, and opening a mail must never need the network.
-fn is_inline_image(content_id: &Option<String>, mime: &Option<String>, len: usize) -> bool {
+fn is_inline_image(
+    content_id: &Option<String>,
+    mime: &Option<String>,
+    len: usize,
+    max_inline_image_bytes: usize,
+) -> bool {
     content_id.as_deref().is_some_and(|c| !c.trim().is_empty())
         && mime.as_deref().is_some_and(is_inline_image_mime)
-        && len <= MAX_INLINE_IMAGE_BYTES
+        && len <= max_inline_image_bytes
 }
 
 /// A part kept at sync time so the reader can render its preview card

@@ -48,14 +48,17 @@ impl ImapSync {
             let mut missing: Vec<u32> = hits.difference(&local).copied().collect();
             missing.sort_unstable_by(|a, b| b.cmp(a));
             missing.truncate(PER_FOLDER_CAP);
+            let max_att = crate::store::settings::reader_attachment_limit(db);
+            let (max_inline, _) = crate::store::settings::reader_inline_limits(db);
             for chunk in missing.chunks(FETCH_CHUNK) {
                 if report.fetched >= TOTAL_CAP {
                     break;
                 }
                 let fetched = session.uid_fetch_messages(chunk).await?;
                 for (uid, flags, raw) in fetched {
-                    let (parsed, files) =
-                        parse_to_new(account.id, folder.id, uid, &flags, &raw, false)?;
+                    let (parsed, files) = parse_to_new_with_limits(
+                        account.id, folder.id, uid, &flags, &raw, false, max_att, max_inline,
+                    )?;
                     let id = messages::upsert(db, &parsed)?;
                     collect_contacts_from_headers(
                         db,
