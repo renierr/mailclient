@@ -139,17 +139,17 @@ pub fn inline_images(db: &Db, message_id: i64) -> Result<Vec<crate::html::Inline
            and lower(mime_type) like 'image/%'
          order by id",
     )?;
+    let max_bytes = crate::store::settings::reader_inline_limits(db)
+        .0
+        .min(i64::MAX as usize) as i64;
     let rows = stmt
-        .query_map(
-            params![message_id, crate::html::MAX_INLINE_IMAGE_BYTES as i64],
-            |row| {
-                Ok(crate::html::InlineImage {
-                    content_id: row.get(0)?,
-                    mime_type: row.get(1)?,
-                    data: row.get(2)?,
-                })
-            },
-        )?
+        .query_map(params![message_id, max_bytes], |row| {
+            Ok(crate::html::InlineImage {
+                content_id: row.get(0)?,
+                mime_type: row.get(1)?,
+                data: row.get(2)?,
+            })
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }

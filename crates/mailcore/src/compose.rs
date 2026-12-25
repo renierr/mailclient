@@ -44,4 +44,4 @@ pub use send::{
 
 /// Inline images: an editor shows an inserted image as a `data:` URL, which
 /// the sender turns into a `cid:` part (see `sync::sender::inline`).
-pub use crate::sync::sender::{image_data_url, is_inline_image_file};
+pub use crate::sync::sender::{image_data_url, image_data_url_for_db, is_inline_image_file};

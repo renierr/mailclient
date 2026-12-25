@@ -163,9 +163,12 @@ impl qobject::Bridge {
     }
 
     pub fn image_data_url(&self, path: &QString) -> QString {
-        match compose::image_data_url(&path.to_string()) {
+        let result = shared_db().map_err(|e| e.to_string()).and_then(|db| {
+            compose::image_data_url_for_db(db, &path.to_string()).map_err(|e| e.to_string())
+        });
+        match result {
             Ok(url) => qstring(&url),
-            Err(e) => qstring(&e.to_string()),
+            Err(e) => qstring(&e),
         }
     }
 

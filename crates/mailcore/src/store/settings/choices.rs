@@ -76,6 +76,8 @@ const TABLE: &[(&str, Kind, &[&str])] = &[
     (REPLY_BELOW_QUOTE, Kind::Flag, &[]),
     (REQUEST_MDN, Kind::Flag, &[]),
     (REQUEST_DSN, Kind::Flag, &[]),
+    (MAX_INLINE_IMAGE_MB, Kind::Int, &[]),
+    (MAX_ATTACHMENT_MB, Kind::Int, &[]),
     (UI_SCALE, Kind::Real, &["1", "1.1", "1.25", "1.5"]),
     (THEME_MODE, Kind::Text, &["system", "light", "dark"]),
     (NOTIFICATIONS_ENABLED, Kind::Flag, &[]),

@@ -178,6 +178,12 @@ impl qobject::SettingsBridge {
                 )
                 .unwrap_or(false),
             );
+            self.as_mut().set_max_inline_image_mb(
+                mailcore::store::settings::get_max_inline_image_mb(db).min(i32::MAX as i64) as i32,
+            );
+            self.as_mut().set_max_attachment_mb(
+                mailcore::store::settings::get_max_attachment_mb(db).min(i32::MAX as i64) as i32,
+            );
             self.as_mut()
                 .set_ui_scale(mailcore::store::settings::get_ui_scale(db));
             self.as_mut()
@@ -239,6 +245,8 @@ impl qobject::SettingsBridge {
         let reply_below_quote = *self.reply_below_quote();
         let request_mdn = *self.request_mdn();
         let request_dsn = *self.request_dsn();
+        let max_inline_image_mb = *self.max_inline_image_mb() as i64;
+        let max_attachment_mb = *self.max_attachment_mb() as i64;
         let ui_scale = *self.ui_scale();
         let theme_mode =
             mailcore::store::settings::normalize_theme_mode(&self.theme_mode().to_string())
@@ -422,6 +430,14 @@ impl qobject::SettingsBridge {
                 mailcore::store::settings::SCHEDULED_RECEIPT,
                 *self.scheduled_receipt(),
             ),
+        );
+        note(
+            "max inline image size",
+            mailcore::store::settings::set_max_inline_image_mb(db, max_inline_image_mb),
+        );
+        note(
+            "max attachment size",
+            mailcore::store::settings::set_max_attachment_mb(db, max_attachment_mb),
         );
         note(
             "interface scale",

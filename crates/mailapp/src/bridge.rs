@@ -933,6 +933,8 @@ pub mod qobject {
         #[qproperty(bool, request_mdn)]
         #[qproperty(bool, request_dsn)]
         #[qproperty(bool, scheduled_receipt)]
+        #[qproperty(i32, max_inline_image_mb)]
+        #[qproperty(i32, max_attachment_mb)]
         #[qproperty(f32, ui_scale)]
         #[qproperty(QString, theme_mode)]
         #[namespace = "mailclient"]
@@ -1344,6 +1346,8 @@ pub struct SettingsBridgeRust {
     request_mdn: bool,
     request_dsn: bool,
     scheduled_receipt: bool,
+    max_inline_image_mb: i32,
+    max_attachment_mb: i32,
     ui_scale: f32,
     theme_mode: QString,
 }
@@ -1375,6 +1379,8 @@ impl Default for SettingsBridgeRust {
             request_mdn: false,
             request_dsn: false,
             scheduled_receipt: false,
+            max_inline_image_mb: 5,
+            max_attachment_mb: 25,
             ui_scale: 1.0,
             theme_mode: qstring("system"),
         }

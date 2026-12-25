@@ -5,10 +5,10 @@
 //! never filed to Trash — discarding an unsent draft means it is gone.
 
 use crate::models::{Folder, FolderRole, Message};
-use crate::store::{folders, messages};
+use crate::store::{folders, messages, settings};
 use crate::sync::imap::FULL_SYNC_WINDOW;
 use crate::sync::pool::{checkout_session, evict_session, job_account};
-use crate::sync::sender::{format_draft, SendFormat, SendPolicy};
+use crate::sync::sender::{format_draft_with_limit, SendFormat, SendPolicy};
 use crate::Db;
 use std::path::{Path, PathBuf};
 
@@ -47,7 +47,8 @@ pub fn draft_html(db: &Db, message: &Message) -> String {
     };
     let clean = crate::html::sanitize_for_send(raw);
     let images = messages::inline_images(db, message.id).unwrap_or_default();
-    crate::html::inline_cid_images(&clean, &images).0
+    let (max_single, max_total) = settings::reader_inline_limits(db);
+    crate::html::inline_cid_images_with_limits(&clean, &images, max_single, max_total).0
 }
 
 /// A draft's body for a WYSIWYG editor: its HTML ([`draft_html`]), or the
@@ -119,7 +120,8 @@ pub async fn save_draft(
     // A draft always keeps its rich text, whatever the user's *send* format
     // preference is — that preference applies to sending.
     let policy = SendPolicy::Unrestricted;
-    let raw = format_draft(
+    let max_attachment = settings::max_attachment_bytes(db);
+    let raw = format_draft_with_limit(
         &acc,
         &form.as_request(
             &acc,
@@ -128,6 +130,7 @@ pub async fn save_draft(
             Receipts::default(),
             &policy,
         ),
+        max_attachment,
     )
     .map_err(|e| e.to_string())?;
 

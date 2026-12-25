@@ -148,7 +148,7 @@ pub(crate) fn draft_form_in(
 /// sender turns it into a `cid:` part. Errors for non-image types and for
 /// images too large to go inline (attach those instead).
 pub fn image_data_url(path: String) -> anyhow::Result<String> {
-    compose::image_data_url(&path).map_err(|e| anyhow::anyhow!(e.to_string()))
+    compose::image_data_url_for_db(shared_db()?, &path).map_err(|e| anyhow::anyhow!(e.to_string()))
 }
 
 /// Whether a file would be offered as an inline image (by type).

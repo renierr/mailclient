@@ -430,7 +430,8 @@ pub(crate) fn with_inline_images(db: &Db, message_id: i64, body_html: &str) -> (
         log::warn!("inline images for message {message_id}: {e}");
         Vec::new()
     });
-    html::inline_cid_images(body_html, &images)
+    let (max_single, max_total) = settings::reader_inline_limits(db);
+    html::inline_cid_images_with_limits(body_html, &images, max_single, max_total)
 }
 
 /// List snippets are single-line by contract: the FTS `snippet()` context

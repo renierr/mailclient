@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
@@ -53,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -379,6 +381,25 @@ private fun ComposingSection(d: SettingsDraft) {
             "When the send goes out, this phone mails itself a note naming the subject, the time and how many " +
             "recipients it had.",
     )
+    OutlinedTextField(
+        value = d["max_inline_image_mb"],
+        onValueChange = { d["max_inline_image_mb"] = it.filter(Char::isDigit) },
+        label = { Text("Max inline image size") },
+        suffix = { Text("MB") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    )
+    OutlinedTextField(
+        value = d["max_attachment_mb"],
+        onValueChange = { d["max_attachment_mb"] = it.filter(Char::isDigit) },
+        label = { Text("Max attachment size") },
+        suffix = { Text("MB") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    )
+    SettingHint("0 disables the client limit. Mail servers still enforce their own message size limit.")
 }
 
 @Composable

@@ -57,8 +57,18 @@ AppDialog {
     property bool localRequestMdn
     property bool localRequestDsn
     property bool localScheduledReceipt
+    property string localMaxInlineImageMb: "5"
+    property string localMaxAttachmentMb: "25"
     property string localSortField
     property bool localSortDesc
+
+    function parseSizeLimit(text, fallback) {
+        var trimmed = (text || "").trim();
+        if (trimmed === "")
+            return Number(fallback) || 0;
+        var n = parseInt(trimmed, 10);
+        return isNaN(n) || n < 0 ? (Number(fallback) || 0) : Math.min(n, 2147483647);
+    }
 
     // What each preference may hold and its default, from mailcore
     // (`settings::choices`): this form only labels the values.
@@ -473,6 +483,8 @@ AppDialog {
         root.localRequestMdn = settingsBridge.request_mdn;
         root.localRequestDsn = settingsBridge.request_dsn;
         root.localScheduledReceipt = settingsBridge.scheduled_receipt;
+        root.localMaxInlineImageMb = String(settingsBridge.max_inline_image_mb);
+        root.localMaxAttachmentMb = String(settingsBridge.max_attachment_mb);
         root.localSortField = root.backend ? root.backend.sort_field : root.defaultOf("message_sort_field");
         root.localSortDesc = root.backend ? root.backend.sort_descending : root.defaultOf("message_sort_desc");
         root.loadCapsAccounts();
@@ -944,6 +956,70 @@ AppDialog {
                     HintLabel {
                         text: qsTr(
                                   "Pre-checks the same toggle in the Send-later dialog, where it can still be changed for one mail. When the send goes out, this device mails itself a note naming the subject, the time and how many recipients it had.")
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.sm
+                        text: qsTr("Max inline image size")
+                        color: Theme.text
+                        font.pixelSize: Theme.fontBase
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.sm
+                        AppTextField {
+                            Layout.preferredWidth: Math.round(110 * Theme.uiScale)
+                            Layout.minimumWidth: 0
+                            text: root.localMaxInlineImageMb
+                            placeholderText: String(root.defaultOf("max_inline_image_mb") || 5)
+                            validator: RegularExpressionValidator {
+                                regularExpression: /^[0-9]*$/
+                            }
+                            Accessible.name: qsTr("Max inline image size in MB")
+                            onTextEdited: root.localMaxInlineImageMb = text
+                        }
+                        Label {
+                            text: qsTr("MB")
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontBase
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.sm
+                        text: qsTr("Max attachment size")
+                        color: Theme.text
+                        font.pixelSize: Theme.fontBase
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.sm
+                        AppTextField {
+                            Layout.preferredWidth: Math.round(110 * Theme.uiScale)
+                            Layout.minimumWidth: 0
+                            text: root.localMaxAttachmentMb
+                            placeholderText: String(root.defaultOf("max_attachment_mb") || 25)
+                            validator: RegularExpressionValidator {
+                                regularExpression: /^[0-9]*$/
+                            }
+                            Accessible.name: qsTr("Max attachment size in MB")
+                            onTextEdited: root.localMaxAttachmentMb = text
+                        }
+                        Label {
+                            text: qsTr("MB")
+                            color: Theme.textMuted
+                            font.pixelSize: Theme.fontBase
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                    }
+                    HintLabel {
+                        text: qsTr(
+                                  "0 disables the client limit. Mail servers still enforce their own message size limit.")
                     }
                 }
             }
@@ -1437,6 +1513,10 @@ AppDialog {
         settingsBridge.request_mdn = root.localRequestMdn;
         settingsBridge.request_dsn = root.localRequestDsn;
         settingsBridge.scheduled_receipt = root.localScheduledReceipt;
+        settingsBridge.max_inline_image_mb = root.parseSizeLimit(root.localMaxInlineImageMb, root.defaultOf(
+                                                                     "max_inline_image_mb"));
+        settingsBridge.max_attachment_mb = root.parseSizeLimit(root.localMaxAttachmentMb, root.defaultOf(
+                                                                   "max_attachment_mb"));
         var saveError = settingsBridge.save();
         var accountError = root.saveAccountDrafts();
         // Sort lives on Bridge (shared with the list header menu).

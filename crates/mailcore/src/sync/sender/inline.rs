@@ -7,10 +7,11 @@
 //! are pulled out here, before sanitizing, and the `src` is rewritten to the
 //! part's Content-ID.
 
+use crate::db::Db;
 use crate::error::{Result, StoreError};
 use crate::html::{is_inline_image_mime, MAX_INLINE_IMAGE_BYTES};
 
-use super::attachments::MAX_SEND_ATTACHMENT_COUNT;
+use super::attachments::{MAX_SEND_ATTACHMENT_BYTES, MAX_SEND_ATTACHMENT_COUNT};
 
 /// One image to send as an inline part.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +40,16 @@ impl InlinePart {
 /// reference and return the parts. Identical images share one part.
 /// Anything that is not a raster `data:` image is left for the sanitizer.
 pub fn extract_data_images(html: &str, domain: &str) -> Result<(String, Vec<InlinePart>)> {
+    extract_data_images_with_limit(html, domain, Some(MAX_SEND_ATTACHMENT_BYTES))
+}
+
+/// Like [`extract_data_images`], with a configurable per-part byte limit
+/// (`None` = no size limit).
+pub fn extract_data_images_with_limit(
+    html: &str,
+    domain: &str,
+    max_part_bytes: Option<u64>,
+) -> Result<(String, Vec<InlinePart>)> {
     if !html.contains("data:image/") {
         return Ok((html.to_string(), Vec::new()));
     }
@@ -55,7 +66,7 @@ pub fn extract_data_images(html: &str, domain: &str) -> Result<(String, Vec<Inli
         match data_src(tag) {
             Some((start, end)) => {
                 let value = &tag[start..end];
-                match decode_data_image(value)? {
+                match decode_data_image(value, max_part_bytes)? {
                     Some((mime, bytes)) => {
                         let cid = match parts.iter().find(|p| p.bytes == bytes) {
                             Some(p) => p.cid.clone(),
@@ -94,6 +105,19 @@ pub fn extract_data_images(html: &str, domain: &str) -> Result<(String, Vec<Inli
 /// through a saved draft ([`MAX_INLINE_IMAGE_BYTES`]) — those go as
 /// attachments instead.
 pub fn image_data_url(path_or_url: &str) -> Result<String> {
+    image_data_url_with_limit(path_or_url, Some(MAX_INLINE_IMAGE_BYTES))
+}
+
+/// Like [`image_data_url`], reading the configured limit from `settings`.
+pub fn image_data_url_for_db(db: &Db, path_or_url: &str) -> Result<String> {
+    image_data_url_with_limit(
+        path_or_url,
+        crate::store::settings::max_inline_image_bytes(db),
+    )
+}
+
+/// Like [`image_data_url`], with an explicit byte limit (`None` = no limit).
+pub fn image_data_url_with_limit(path_or_url: &str, max_bytes: Option<usize>) -> Result<String> {
     let path = crate::paths::file_url_to_path(path_or_url.trim());
     let name = path
         .file_name()
@@ -113,29 +137,37 @@ pub fn image_data_url(path_or_url: &str) -> Result<String> {
     let size = std::fs::metadata(&path)
         .map_err(|_| StoreError::InvalidInput(format!("cannot read {}", path.display())))?
         .len();
-    if size > MAX_INLINE_IMAGE_BYTES as u64 {
-        return Err(StoreError::InvalidInput(format!(
-            "{name} is too large to insert inline ({} KB, max {} KB) — attach it instead",
-            size / 1024,
-            MAX_INLINE_IMAGE_BYTES / 1024
-        )));
+    if let Some(limit) = max_bytes {
+        if size > limit as u64 {
+            return Err(StoreError::InvalidInput(format!(
+                "{name} is too large to insert inline ({} KB, max {} KB) — attach it instead",
+                size / 1024,
+                limit / 1024
+            )));
+        }
     }
-    // Capped anyway: a file that grew between the `stat` and the open must not
-    // be able to overrun the limit.
+    // Capped when a limit is configured: a file that grew between the `stat`
+    // and the open must not be able to overrun the limit.
     use std::io::Read;
     let mut bytes = Vec::new();
-    std::fs::File::open(&path)
-        .and_then(|f| {
-            f.take(MAX_INLINE_IMAGE_BYTES as u64 + 1)
-                .read_to_end(&mut bytes)
-        })
-        .map_err(|_| StoreError::InvalidInput(format!("cannot read {}", path.display())))?;
-    if bytes.len() > MAX_INLINE_IMAGE_BYTES {
-        return Err(StoreError::InvalidInput(format!(
-            "{name} is too large to insert inline ({} KB, max {} KB) — attach it instead",
-            bytes.len() / 1024,
-            MAX_INLINE_IMAGE_BYTES / 1024
-        )));
+    match max_bytes {
+        Some(limit) => {
+            std::fs::File::open(&path)
+                .and_then(|f| f.take(limit as u64 + 1).read_to_end(&mut bytes))
+                .map_err(|_| StoreError::InvalidInput(format!("cannot read {}", path.display())))?;
+            if bytes.len() > limit {
+                return Err(StoreError::InvalidInput(format!(
+                    "{name} is too large to insert inline ({} KB, max {} KB) — attach it instead",
+                    bytes.len() / 1024,
+                    limit / 1024
+                )));
+            }
+        }
+        None => {
+            std::fs::File::open(&path)
+                .and_then(|mut f| f.read_to_end(&mut bytes))
+                .map_err(|_| StoreError::InvalidInput(format!("cannot read {}", path.display())))?;
+        }
     }
     Ok(format!(
         "data:{mime};base64,{}",
@@ -212,7 +244,10 @@ fn data_src(tag: &str) -> Option<(usize, usize)> {
 
 /// `(mime, bytes)` of a base64 `data:image/…` URI, `None` for a type that is
 /// not sent inline (the sanitizer then drops it).
-fn decode_data_image(value: &str) -> Result<Option<(String, Vec<u8>)>> {
+fn decode_data_image(
+    value: &str,
+    max_part_bytes: Option<u64>,
+) -> Result<Option<(String, Vec<u8>)>> {
     let v = value.trim();
     let Some(rest) = v.get(5..).filter(|_| v[..5].eq_ignore_ascii_case("data:")) else {
         return Ok(None);
@@ -227,10 +262,12 @@ fn decode_data_image(value: &str) -> Result<Option<(String, Vec<u8>)>> {
     }
     let bytes = crate::html::base64_decode(payload)
         .ok_or_else(|| StoreError::InvalidInput("an inline image could not be read".to_string()))?;
-    if bytes.len() as u64 > super::attachments::MAX_SEND_ATTACHMENT_BYTES {
-        return Err(StoreError::InvalidInput(
-            "an inline image is larger than the attachment limit".to_string(),
-        ));
+    if let Some(limit) = max_part_bytes {
+        if bytes.len() as u64 > limit {
+            return Err(StoreError::InvalidInput(
+                "an inline image is larger than the attachment limit".to_string(),
+            ));
+        }
     }
     Ok(Some((mime, bytes)))
 }
@@ -336,5 +373,19 @@ mod tests {
         assert!(url.starts_with("data:image/png;base64,"));
         // Well under the limit, so nothing else applies.
         assert!(url.len() < MAX_INLINE_IMAGE_BYTES);
+    }
+
+    #[test]
+    fn image_data_url_honours_custom_and_unlimited_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("photo.png");
+        std::fs::write(&png, vec![0u8; 2048]).unwrap();
+        let p = png.to_string_lossy().to_string();
+        assert!(image_data_url_with_limit(&p, Some(1024)).is_err());
+        assert!(image_data_url_with_limit(&p, None).is_ok());
+
+        let db = Db::open_in_memory().unwrap();
+        crate::store::settings::set_max_inline_image_mb(&db, 0).unwrap();
+        assert!(image_data_url_for_db(&db, &p).is_ok());
     }
 }

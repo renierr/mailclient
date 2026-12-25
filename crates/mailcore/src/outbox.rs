@@ -420,9 +420,16 @@ pub fn take_for_edit(
             })
         })
         .collect();
+    let (max_single, max_total) = crate::store::settings::reader_inline_limits(db);
     let editor_html = match m.body_html.as_deref().filter(|h| !h.trim().is_empty()) {
         Some(html) => {
-            crate::html::inline_cid_images(&crate::html::sanitize_for_send(html), &images).0
+            crate::html::inline_cid_images_with_limits(
+                &crate::html::sanitize_for_send(html),
+                &images,
+                max_single,
+                max_total,
+            )
+            .0
         }
         None => m
             .body_text

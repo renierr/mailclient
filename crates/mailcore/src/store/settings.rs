@@ -89,6 +89,12 @@ pub const REQUEST_DSN: &str = "request_dsn";
 /// account's own address once it goes out. The dialog's own checkbox
 /// overrides this for that one send.
 pub const SCHEDULED_RECEIPT: &str = "scheduled_receipt";
+/// Maximum size of one inline image inserted in the composer, in MiB
+/// (default: `5`; `0` = no limit).
+pub const MAX_INLINE_IMAGE_MB: &str = "max_inline_image_mb";
+/// Maximum size of one outgoing attachment, in MiB (default: `25`;
+/// `0` = no limit).
+pub const MAX_ATTACHMENT_MB: &str = "max_attachment_mb";
 /// Interface scale factor (`1` = 100%, default). Snapped to the supported
 /// steps `1` | `1.1` | `1.25` | `1.5`; unknown values fall back to `1`.
 pub const UI_SCALE: &str = "ui_scale";
@@ -173,6 +179,8 @@ pub fn defaults(key: &str) -> Option<&'static str> {
         REQUEST_MDN => Some("0"),
         REQUEST_DSN => Some("0"),
         SCHEDULED_RECEIPT => Some("0"),
+        MAX_INLINE_IMAGE_MB => Some("5"),
+        MAX_ATTACHMENT_MB => Some("25"),
         UI_SCALE => Some("1"),
         THEME_MODE => Some("system"),
         NOTIFICATIONS_ENABLED => Some("1"),
@@ -651,6 +659,79 @@ pub fn get_app_lock_after(db: &Db) -> i64 {
     get_number(db, APP_LOCK_AFTER_SECS, normalize_app_lock_after)
 }
 
+/// Non-negative MiB limit (`0` = no limit, no upper cap).
+#[must_use]
+pub fn normalize_size_limit_mb(raw: i64) -> i64 {
+    raw.max(0)
+}
+
+/// Configured maximum size for one inline image in MiB (`0` = no limit).
+pub fn get_max_inline_image_mb(db: &Db) -> i64 {
+    get_number(db, MAX_INLINE_IMAGE_MB, normalize_size_limit_mb)
+}
+
+/// Store the maximum inline image size in MiB (`0` = no limit).
+pub fn set_max_inline_image_mb(db: &Db, value: i64) -> Result<()> {
+    set(
+        db,
+        MAX_INLINE_IMAGE_MB,
+        &normalize_size_limit_mb(value).to_string(),
+    )
+}
+
+/// Configured maximum size for one outgoing attachment in MiB (`0` = no limit).
+pub fn get_max_attachment_mb(db: &Db) -> i64 {
+    get_number(db, MAX_ATTACHMENT_MB, normalize_size_limit_mb)
+}
+
+/// Store the maximum outgoing attachment size in MiB (`0` = no limit).
+pub fn set_max_attachment_mb(db: &Db, value: i64) -> Result<()> {
+    set(
+        db,
+        MAX_ATTACHMENT_MB,
+        &normalize_size_limit_mb(value).to_string(),
+    )
+}
+
+/// Maximum bytes for one outgoing inline image (`None` when unlimited).
+pub fn max_inline_image_bytes(db: &Db) -> Option<usize> {
+    let mb = get_max_inline_image_mb(db);
+    if mb == 0 {
+        None
+    } else {
+        Some(usize::try_from(mb).map_or(usize::MAX, |m| m.saturating_mul(1024 * 1024)))
+    }
+}
+
+/// Maximum bytes for one outgoing attachment (`None` when unlimited).
+pub fn max_attachment_bytes(db: &Db) -> Option<u64> {
+    let mb = get_max_attachment_mb(db);
+    if mb == 0 {
+        None
+    } else {
+        Some((mb as u64).saturating_mul(1024 * 1024))
+    }
+}
+
+/// Inline image limits `(single_image_bytes, per_message_total_bytes)` used
+/// when reading received mail or reopening drafts. Never shrinks below the
+/// built-in defaults (lowering outgoing limits must not hide images in mail
+/// that already arrived), while raising or disabling the limit lets large
+/// drafts round-trip cleanly.
+pub fn reader_inline_limits(db: &Db) -> (usize, usize) {
+    match max_inline_image_bytes(db) {
+        None => (usize::MAX, usize::MAX),
+        Some(limit) if limit <= crate::html::MAX_INLINE_IMAGE_BYTES => (
+            crate::html::MAX_INLINE_IMAGE_BYTES,
+            crate::html::MAX_INLINE_BYTES_PER_MESSAGE,
+        ),
+        Some(limit) => (
+            limit,
+            crate::html::MAX_INLINE_BYTES_PER_MESSAGE.max(limit.saturating_mul(3)),
+        ),
+    }
+}
+
 /// Plain-text signature body (`""` when unset).
 pub fn get_signature_text(db: &Db) -> String {
     match get(db, SIGNATURE_TEXT) {
@@ -740,6 +821,44 @@ pub fn is_dark_theme(mode: &str, system_dark: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn size_limits_default_allow_unlimited_and_never_shrink_reader_limits() {
+        let db = Db::open_in_memory().unwrap();
+        assert_eq!(get_max_inline_image_mb(&db), 5);
+        assert_eq!(get_max_attachment_mb(&db), 25);
+        assert_eq!(max_inline_image_bytes(&db), Some(5 * 1024 * 1024));
+        assert_eq!(max_attachment_bytes(&db), Some(25 * 1024 * 1024));
+
+        // Lowering outgoing limits does not shrink reader inline limits below defaults.
+        set_max_inline_image_mb(&db, 1).unwrap();
+        assert_eq!(max_inline_image_bytes(&db), Some(1024 * 1024));
+        assert_eq!(
+            reader_inline_limits(&db),
+            (
+                crate::html::MAX_INLINE_IMAGE_BYTES,
+                crate::html::MAX_INLINE_BYTES_PER_MESSAGE
+            )
+        );
+
+        // Raising past default scales both single and total reader limits.
+        set_max_inline_image_mb(&db, 20).unwrap();
+        assert_eq!(
+            reader_inline_limits(&db),
+            (20 * 1024 * 1024, 60 * 1024 * 1024)
+        );
+
+        // 0 means unlimited; negative values clamp to 0; large values have no cap.
+        set_max_inline_image_mb(&db, 0).unwrap();
+        set_max_attachment_mb(&db, -5).unwrap();
+        assert_eq!(max_inline_image_bytes(&db), None);
+        assert_eq!(max_attachment_bytes(&db), None);
+        assert_eq!(reader_inline_limits(&db), (usize::MAX, usize::MAX));
+
+        set_max_attachment_mb(&db, 500).unwrap();
+        assert_eq!(get_max_attachment_mb(&db), 500);
+        assert_eq!(max_attachment_bytes(&db), Some(500 * 1024 * 1024));
+    }
 
     #[test]
     fn theme_mode_defaults_to_system_and_resolves_dark_flag() {

@@ -14,8 +14,8 @@ use crate::models::Account;
 
 use super::{
     addresses::{parse_reply_to, strict_mailboxes, to_group_name, valid_mailboxes},
-    attachments::load_outgoing_attachments,
-    inline::{extract_data_images, InlinePart},
+    attachments::{load_outgoing_attachments_with_limit, MAX_SEND_ATTACHMENT_BYTES},
+    inline::{extract_data_images_with_limit, InlinePart},
     policy::{SendFormat, SendPolicy},
 };
 
@@ -150,6 +150,16 @@ pub fn resolve_bodies(
 /// Build the MIME message stored by IMAP as a draft. This does no SMTP work,
 /// recipient-policy check, queueing, or Sent-folder filing.
 pub fn format_draft(account: &Account, req: &SendRequest<'_>) -> Result<Vec<u8>> {
+    format_draft_with_limit(account, req, Some(MAX_SEND_ATTACHMENT_BYTES))
+}
+
+/// Like [`format_draft`], with a configurable per-attachment byte limit
+/// (`None` = no size limit).
+pub fn format_draft_with_limit(
+    account: &Account,
+    req: &SendRequest<'_>,
+    max_attachment_bytes: Option<u64>,
+) -> Result<Vec<u8>> {
     let from_addr = req
         .from
         .filter(|s| !s.is_empty())
@@ -161,9 +171,10 @@ pub fn format_draft(account: &Account, req: &SendRequest<'_>) -> Result<Vec<u8>>
     };
     // Drafts always preserve rich text when present, independently of the
     // user's send preference; that preference is applied only on Send.
-    let (body_html, inlines) = split_inline_images(req.body_html, from_addr)?;
+    let (body_html, inlines) =
+        split_inline_images_with_limit(req.body_html, from_addr, max_attachment_bytes)?;
     let (plain, html) = resolve_bodies(req.body_text, body_html.as_deref(), SendFormat::Multipart);
-    let files = load_outgoing_attachments(req.attachments)?;
+    let files = load_outgoing_attachments_with_limit(req.attachments, max_attachment_bytes)?;
     let to = valid_mailboxes(req.to);
     let to_group = to.is_empty().then(|| to_group_name(&req.to.join(" ")));
     let reply_to = parse_reply_to(req.reply_to.unwrap_or(""))?;
@@ -197,9 +208,10 @@ pub fn format_draft(account: &Account, req: &SendRequest<'_>) -> Result<Vec<u8>>
 
 /// The composer's HTML with its `data:` images pulled out as inline parts
 /// (see [`super::inline`]), Content-IDs named after the sender's domain.
-pub(crate) fn split_inline_images(
+pub(crate) fn split_inline_images_with_limit(
     body_html: Option<&str>,
     from_addr: &str,
+    max_part_bytes: Option<u64>,
 ) -> Result<(Option<String>, Vec<InlinePart>)> {
     let Some(html) = body_html else {
         return Ok((None, Vec::new()));
@@ -208,7 +220,7 @@ pub(crate) fn split_inline_images(
         .rsplit_once('@')
         .map(|(_, d)| d)
         .unwrap_or("localhost");
-    let (html, parts) = extract_data_images(html, domain)?;
+    let (html, parts) = extract_data_images_with_limit(html, domain, max_part_bytes)?;
     Ok((Some(html), parts))
 }
 /// Assemble the final [`Message`] from resolved parts (pure, no I/O):

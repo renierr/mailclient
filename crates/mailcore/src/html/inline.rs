@@ -129,11 +129,27 @@ impl BodyImages {
 /// Input must be [`super::sanitize`] output: attribute values are quoted
 /// and `>` inside them is escaped, so the next `>` ends the tag.
 pub fn inline_cid_images(html: &str, images: &[InlineImage]) -> (String, usize) {
+    inline_cid_images_with_limits(
+        html,
+        images,
+        MAX_INLINE_IMAGE_BYTES,
+        MAX_INLINE_BYTES_PER_MESSAGE,
+    )
+}
+
+/// Like [`inline_cid_images`], with explicit single-image and per-message
+/// byte caps.
+pub fn inline_cid_images_with_limits(
+    html: &str,
+    images: &[InlineImage],
+    max_image_bytes: usize,
+    max_total_bytes: usize,
+) -> (String, usize) {
     if !html.contains("cid:") {
         return (html.to_string(), 0);
     }
     let mut out = String::with_capacity(html.len());
-    let mut budget = MAX_INLINE_BYTES_PER_MESSAGE;
+    let mut budget = max_total_bytes;
     let mut missing = 0;
     let mut rest = html;
     while let Some(start) = rest.find("<img") {
@@ -157,11 +173,11 @@ pub fn inline_cid_images(html: &str, images: &[InlineImage]) -> (String, usize) 
         let found = images.iter().find(|i| {
             normalize_content_id(&i.content_id) == id
                 && is_inline_image_mime(&i.mime_type)
-                && i.data.len() <= MAX_INLINE_IMAGE_BYTES
+                && i.data.len() <= max_image_bytes
         });
         match found {
             Some(img) if img.data.len() <= budget => {
-                budget -= img.data.len();
+                budget = budget.saturating_sub(img.data.len());
                 let uri = format!(
                     "data:{};base64,{}",
                     img.mime_type.trim().to_ascii_lowercase(),

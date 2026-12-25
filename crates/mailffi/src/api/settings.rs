@@ -62,6 +62,8 @@ pub fn settings_json() -> anyhow::Result<String> {
     out[s::APP_LOCK_AFTER_SECS] = s::get_app_lock_after(db).into();
     out[s::SWIPE_LEFT_ACTION] = s::get_swipe_action(db, s::SWIPE_LEFT_ACTION).into();
     out[s::SWIPE_RIGHT_ACTION] = s::get_swipe_action(db, s::SWIPE_RIGHT_ACTION).into();
+    out[s::MAX_INLINE_IMAGE_MB] = s::get_max_inline_image_mb(db).into();
+    out[s::MAX_ATTACHMENT_MB] = s::get_max_attachment_mb(db).into();
     out[s::THEME_MODE] = s::get_theme_mode(db).into();
     Ok(out.to_string())
 }

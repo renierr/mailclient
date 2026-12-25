@@ -22,6 +22,15 @@ pub fn guess_mime(filename: &str) -> String {
 /// Rejects missing files, directories, oversized files and over-count sends
 /// with a human-readable error for the status bar.
 pub fn load_outgoing_attachments(paths: &[String]) -> Result<Vec<(String, String, Vec<u8>)>> {
+    load_outgoing_attachments_with_limit(paths, Some(MAX_SEND_ATTACHMENT_BYTES))
+}
+
+/// Like [`load_outgoing_attachments`], with a configurable per-file byte limit
+/// (`None` = no size limit).
+pub fn load_outgoing_attachments_with_limit(
+    paths: &[String],
+    max_bytes: Option<u64>,
+) -> Result<Vec<(String, String, Vec<u8>)>> {
     if paths.len() > MAX_SEND_ATTACHMENT_COUNT {
         return Err(StoreError::InvalidInput(format!(
             "too many attachments ({} > {})",
@@ -44,12 +53,15 @@ pub fn load_outgoing_attachments(paths: &[String]) -> Result<Vec<(String, String
                 path.display()
             )));
         }
-        if meta.len() > MAX_SEND_ATTACHMENT_BYTES {
-            return Err(StoreError::InvalidInput(format!(
-                "{} is too large ({} MB > 25 MB)",
-                path.display(),
-                meta.len() / (1024 * 1024)
-            )));
+        if let Some(limit) = max_bytes {
+            if meta.len() > limit {
+                return Err(StoreError::InvalidInput(format!(
+                    "{} is too large ({} MB > {} MB)",
+                    path.display(),
+                    meta.len() / (1024 * 1024),
+                    limit / (1024 * 1024)
+                )));
+            }
         }
         let bytes = std::fs::read(&path)?;
         let filename = path
@@ -91,5 +103,18 @@ mod tests {
         // Directories and missing files are user-facing errors, not panics.
         assert!(load_outgoing_attachments(&[dir.path().to_string_lossy().to_string()]).is_err());
         assert!(load_outgoing_attachments(&["/does/not/exist.bin".to_string()]).is_err());
+    }
+
+    #[test]
+    fn outgoing_attachments_honour_custom_and_unlimited_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("big.bin");
+        std::fs::write(&file, vec![0u8; 2 * 1024 * 1024]).unwrap();
+        let p = file.to_string_lossy().to_string();
+        let err = load_outgoing_attachments_with_limit(std::slice::from_ref(&p), Some(1024 * 1024))
+            .expect_err("must reject over configured limit")
+            .to_string();
+        assert!(err.contains("> 1 MB"), "{err}");
+        assert!(load_outgoing_attachments_with_limit(&[p], None).is_ok());
     }
 }

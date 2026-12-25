@@ -5,7 +5,7 @@ use imap_types::flag::Flag;
 
 use crate::db::Db;
 use crate::error::{Result, StoreError};
-use crate::html::{is_inline_image_mime, MAX_INLINE_BYTES_PER_MESSAGE, MAX_INLINE_IMAGE_BYTES};
+use crate::html::{is_inline_image_mime, MAX_INLINE_IMAGE_BYTES};
 use crate::models::{FolderRole, NewAttachment, NewMessage};
 use crate::store::{account_settings, contacts, messages, settings};
 
@@ -268,17 +268,21 @@ pub(crate) fn store_attachment_meta(db: &Db, message_id: i64, files: Vec<NewAtta
         }
         _ => {}
     }
-    let mut budget = MAX_INLINE_BYTES_PER_MESSAGE;
+    let (max_single, mut budget) = crate::store::settings::reader_inline_limits(db);
     for f in &files {
         let is_preview = f.data.as_ref().is_some_and(|d| {
             is_preview_part(f.filename.as_deref(), f.mime_type.as_deref(), d.len())
         });
-        let keep_inline = f
-            .data
-            .as_ref()
-            .filter(|d| is_inline_image(&f.content_id, &f.mime_type, d.len()) && d.len() <= budget);
+        let keep_inline = f.data.as_ref().filter(|d| {
+            f.content_id
+                .as_deref()
+                .is_some_and(|c| !c.trim().is_empty())
+                && f.mime_type.as_deref().is_some_and(is_inline_image_mime)
+                && d.len() <= max_single
+                && d.len() <= budget
+        });
         if let Some(d) = keep_inline {
-            budget -= d.len();
+            budget = budget.saturating_sub(d.len());
         }
         let keep = if is_preview {
             f.data.as_ref()

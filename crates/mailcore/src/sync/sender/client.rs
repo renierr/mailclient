@@ -24,9 +24,9 @@ use super::{
     addresses::{
         parse_reply_to, sender_domain_is_aligned, strict_mailboxes, to_group_name, valid_mailboxes,
     },
-    attachments::load_outgoing_attachments,
+    attachments::load_outgoing_attachments_with_limit,
     dsn::{send_with_dsn, Connect},
-    message::{assemble_message, resolve_bodies, split_inline_images, SendRequest},
+    message::{assemble_message, resolve_bodies, split_inline_images_with_limit, SendRequest},
     policy::effective_format,
     scheduled::{refresh_date_header, self_receipt_mime},
 };
@@ -238,7 +238,9 @@ impl SmtpSender {
         };
         // Auto resolves per message: formatting present → HTML (with a plain
         // twin when enabled), otherwise plain text.
-        let (body_html, inlines) = split_inline_images(req.body_html, from_addr)?;
+        let max_attachment = settings::max_attachment_bytes(db);
+        let (body_html, inlines) =
+            split_inline_images_with_limit(req.body_html, from_addr, max_attachment)?;
         let html_src = body_html
             .as_deref()
             .map(str::trim)
@@ -255,7 +257,7 @@ impl SmtpSender {
             .unwrap_or(false);
         let format = effective_format(req.format, needs_html, req.include_plain);
         let (plain, html) = resolve_bodies(req.body_text, body_html.as_deref(), format);
-        let files = load_outgoing_attachments(req.attachments)?;
+        let files = load_outgoing_attachments_with_limit(req.attachments, max_attachment)?;
         let to_group = to_boxes
             .is_empty()
             .then(|| to_group_name(&req.to.join(" ")));
