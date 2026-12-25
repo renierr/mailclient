@@ -195,7 +195,10 @@ Item {
         settings.javascriptEnabled: true
         settings.localContentCanAccessRemoteUrls: false
         settings.localContentCanAccessFileUrls: false
-        settings.autoLoadImages: false
+        // Inline `data:` images must render inside the editor; remote and
+        // file images stay blocked by the core CSP (`img-src data:`) and
+        // the two localContent flags above.
+        settings.autoLoadImages: true
         settings.pluginsEnabled: false
         settings.javascriptCanOpenWindows: false
         settings.javascriptCanAccessClipboard: true

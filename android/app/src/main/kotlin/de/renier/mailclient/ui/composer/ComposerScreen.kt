@@ -432,8 +432,14 @@ fun ComposerScreen(
                     }
                 }
                 // Too large or not an image: say so; attaching still works.
-                result.onSuccess { editor.insertImage(it) }
-                    .onFailure { state.info(it.message ?: "The image cannot go inline") }
+                result.onSuccess {
+                    error = null
+                    editor.insertImage(it)
+                }.onFailure {
+                    val msg = it.message ?: "The image cannot go inline"
+                    error = msg
+                    state.info(msg)
+                }
             }
         }
     }

@@ -84,13 +84,14 @@ fn feeds_shape_matches_qml_roles() {
     // Raw UTC timestamp for the list date quick-filter (`search::date_passes`).
     assert!(rows[0].get("date_raw").is_some());
 
-    // …the reader payload carries the bodies.
+    // …the reader payload carries the bodies and the full local timestamp.
     let reader: serde_json::Value =
         serde_json::from_str(&message_json(&db, f, 7).unwrap()).unwrap();
     // No legacy `body` copy: each body travels once (D16).
     assert!(reader.get("body").is_none());
     assert!(reader["is_html"].as_bool().unwrap());
     assert_eq!(reader["body_html"], "<b>hi</b>");
+    assert_eq!(reader["date_full"], full_local_date(m.date.as_deref()));
     // No files on this message: flag off, empty list.
     assert!(!reader["has_attachments"].as_bool().unwrap());
     assert_eq!(reader["attachments"].as_array().unwrap().len(), 0);

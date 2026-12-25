@@ -127,6 +127,9 @@ Dialog {
     property string replyNotice: ""
     // A forward's files that could not be downloaded (mailcore's sentence).
     property string filesNotice: ""
+    // Refusal when inserting an inline image (size/type): shown inside the
+    // modal dialog rather than only in the obscured main-window status bar.
+    property string inlineNotice: ""
 
     // Outgoing files picked via FileDialog: [{path, name}]. Paths (plain or
     // `file://` URLs) travel in the send payload; Rust reads the bytes at
@@ -291,6 +294,7 @@ Dialog {
         root.replyNoticeAddr = "";
         root.replyNotice = "";
         root.filesNotice = "";
+        root.inlineNotice = "";
         root.attachments = [];
         root.draftUid = -1;
         var receipts = root.backend ? FeedJson.parse(root.backend.receipt_toggles_json(), ({})) : ({});
@@ -444,12 +448,19 @@ Dialog {
             root.addAttachments(urls);
             return;
         }
+        var errors = [];
         for (var i = 0; i < urls.length; i++) {
             var r = backend.image_data_url(urls[i].toString());
             if (r.indexOf("data:") === 0)
                 bodyEditor.insertImage(r);
             else
-                root.statusMessage(r);
+                errors.push(r);
+        }
+        if (errors.length > 0) {
+            root.inlineNotice = errors.join("\n");
+            root.statusMessage(errors[errors.length - 1]);
+        } else {
+            root.inlineNotice = "";
         }
     }
 
@@ -458,10 +469,12 @@ Dialog {
         if (others.length > 0)
             root.addAttachments(others);
         if (images.length > 0) {
-            if (root.sourceMode)
+            if (root.sourceMode) {
                 root.addAttachments(images);
-            else
+            } else {
+                bodyEditor.saveSelection();
                 imagePlacement.ask(images);
+            }
         }
     }
 
@@ -790,14 +803,55 @@ Dialog {
             onRemoveRequested: index => root.removeAttachment(index)
         }
 
+        // --- inline image notice -------------------------------------------
+        Rectangle {
+            Layout.fillWidth: true
+            visible: root.inlineNotice !== ""
+            radius: Theme.radius
+            color: Theme.bgAlt
+            border.width: 1
+            border.color: Theme.danger
+            implicitHeight: inlineNoticeRow.implicitHeight + Theme.sm * 2
+
+            RowLayout {
+                id: inlineNoticeRow
+                anchors.fill: parent
+                anchors.margins: Theme.sm
+                spacing: Theme.sm
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.Wrap
+                    color: Theme.danger
+                    font.pixelSize: Theme.fontSmall
+                    text: root.inlineNotice
+                }
+                IconButton {
+                    text: Icons.close
+                    iconFont: true
+                    implicitWidth: Theme.miniButton
+                    implicitHeight: Theme.miniButton
+                    fontSize: Theme.fontSmall
+                    tooltip: qsTr("Dismiss")
+                    onClicked: root.inlineNotice = ""
+                }
+            }
+        }
+
         // --- formatting toolbar -------------------------------------------
         ComposerToolbar {
             Layout.fillWidth: true
             sourceMode: root.sourceMode
             bodyEditor: bodyEditor
-            onLinkRequested: linkDialog.open()
+            onLinkRequested: {
+                bodyEditor.saveSelection();
+                linkDialog.open();
+            }
             onAttachRequested: attachDialog.open()
-            onImageRequested: imageDialog.open()
+            onImageRequested: {
+                bodyEditor.saveSelection();
+                imageDialog.open();
+            }
             onToggleSourceRequested: root.toggleSource()
         }
 

@@ -131,9 +131,9 @@ start();
 e.addEventListener('input',edited);
 document.addEventListener('selectionchange',report);
 window.mc={
-exec:function(c,v){e.focus();restore();if(TAGS[c])toggle(c);else document.execCommand(c,false,v===undefined?null:v);edited();},
+exec:function(c,v){e.focus();restore();if(!inside(sel()))start();if(TAGS[c])toggle(c);else document.execCommand(c,false,v===undefined?null:v);edited();},
 quote:function(){mc.exec('formatBlock',quoted()?'p':'blockquote');},
-link:function(u){e.focus();restore();var r=sel();if(!inside(r))return;
+link:function(u){e.focus();restore();if(!inside(sel()))start();var r=sel();if(!inside(r))return;
 if(r.collapsed){var a=document.createElement('a');a.href=u;a.textContent=u;r.insertNode(a);r.setStartAfter(a);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);}
 else{document.execCommand('createLink',false,u);}
 edited();},
@@ -215,6 +215,13 @@ mod tests {
         ] {
             assert!(doc.contains(api), "editor page lost {api}");
         }
+    }
+
+    #[test]
+    fn exec_and_link_seed_a_caret_when_selection_was_lost() {
+        let doc = document(&style(), "", "");
+        assert!(doc.contains("exec:function(c,v){e.focus();restore();if(!inside(sel()))start();"));
+        assert!(doc.contains("link:function(u){e.focus();restore();if(!inside(sel()))start();"));
     }
 
     #[test]

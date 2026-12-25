@@ -38,8 +38,8 @@ android {
         applicationId = "de.renier.mailclient.native"
         // Mirror of the workspace root Cargo.toml version (see AGENTS.md
         // bump order); fresh versionCode track for the new applicationId.
-        versionCode = 11
-        versionName = "0.15.1"
+        versionCode = 12
+        versionName = "0.15.2"
         minSdk = 24
         targetSdk = 36
     }

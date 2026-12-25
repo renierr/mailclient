@@ -8,8 +8,8 @@
 use super::entities::decode_entities;
 
 /// Largest single inline image kept, and the most one body embeds.
-pub const MAX_INLINE_IMAGE_BYTES: usize = 1_500_000;
-pub const MAX_INLINE_BYTES_PER_MESSAGE: usize = 6_000_000;
+pub const MAX_INLINE_IMAGE_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_INLINE_BYTES_PER_MESSAGE: usize = 12 * 1024 * 1024;
 
 /// One stored inline part.
 #[derive(Debug, Clone)]

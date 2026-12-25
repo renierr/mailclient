@@ -123,20 +123,29 @@ fun ReaderHeader(
                 Column {
                     val name = m.optString("from_name")
                     val addr = m.optString("from")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Full local date and time (`feed::message_json` `date_full`).
+                    val headerDate = m.optString("date_full")
+                        .ifEmpty { headers.optString("date") }
+                        .ifEmpty { m.optString("date") }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                         Text(
                             name.ifEmpty { addr },
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        Text(
-                            "  " + m.optString("date").ifEmpty { headers.optString("date") },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
+                        if (headerDate.isNotEmpty()) {
+                            Text(
+                                headerDate,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                            )
+                        }
                     }
                     if (name.isNotEmpty()) Muted(addr)
                     val to = m.optString("to").ifEmpty { headers.optString("to") }

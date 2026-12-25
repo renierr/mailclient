@@ -28,8 +28,9 @@ AppDialog {
     readonly property int scrollGutter: 12
     readonly property bool isHtml: root.message !== undefined && root.message !== null && root.message.is_html === true
     readonly property WebEngineView webView: bodyLoader.item as WebEngineView
-    readonly property real contentScrollY: root.isHtml ? (root.webView ? root.webView.scrollPosition.y : 0) :
-                                                         plainFlick.contentY
+    property real htmlScrollY: 0
+    property bool webLoading: false
+    readonly property real contentScrollY: root.isHtml ? root.htmlScrollY : plainFlick.contentY
     readonly property string paintMode: root.backend && root.message ? root.backend.reader_paint(
                                                                            root.message.html_colored === true,
                                                                            Theme.dark, false) : "theme"
@@ -83,6 +84,8 @@ AppDialog {
     function renderDocument() {
         if (!root.webView || !root.isHtml || !root.backend)
             return;
+        root.webLoading = true;
+        root.htmlScrollY = 0;
         root.webView.loadHtml(root.backend.reader_document(root.message.body_html, JSON.stringify({
                                                                                                       "paint": root.paintMode,
                                                                                                       "theme": root.themeColors(
@@ -100,13 +103,22 @@ AppDialog {
                                                                                                   })), "");
     }
 
-    // Keep the document's top spacer as tall as the header overlay. Runs in
-    // the ApplicationWorld; the mail itself has no scripts (sanitized).
+    // Keep the document's top spacer as tall as the header overlay and
+    // reconcile `htmlScrollY` against the page's real `window.scrollY`.
     function syncSpacer() {
+        Qt.callLater(root.runSyncSpacer);
+    }
+
+    function runSyncSpacer() {
         if (!root.isHtml || !root.webView)
             return;
-        root.webView.runJavaScript("var e=document.getElementById('mc-top');if(e)e.style.height='" + Math.ceil(
-                                       headerBlock.height) + "px';", WebEngineScript.ApplicationWorld);
+        var h = Math.ceil(headerBlock.height);
+        root.webView.runJavaScript("(function(){var e=document.getElementById('mc-top');if(e)e.style.height='" + h
+                                   + "px';return window.scrollY||document.documentElement.scrollTop||0;})()",
+                                   WebEngineScript.ApplicationWorld, function (y) {
+                                       if (!root.webLoading && root.isHtml)
+                                           root.htmlScrollY = (typeof y === "number" && y > 0) ? y : 0;
+                                   });
     }
 
     function linkInfo(url) {
@@ -242,13 +254,19 @@ AppDialog {
                 visible: root.isHtml
                 active: root.isHtml
                 sourceComponent: webComp
-                onLoaded: root.renderDocument()
+                onLoaded: {
+                    root.htmlScrollY = 0;
+                    root.renderDocument();
+                }
+                onWidthChanged: root.syncSpacer()
+                onHeightChanged: root.syncSpacer()
             }
 
             Rectangle {
                 id: headerBlock
-                y: -root.contentScrollY
-                width: parent.width - root.scrollGutter
+                z: 2
+                y: -Math.max(0, root.contentScrollY)
+                width: Math.max(0, parent.width - root.scrollGutter)
                 height: headerCol.implicitHeight + Theme.lg * 2
                 color: Theme.bg
                 onHeightChanged: root.syncSpacer()
@@ -284,9 +302,20 @@ AppDialog {
             settings.navigateOnDropEnabled: false
             settings.javascriptCanOpenWindows: false
 
+            onScrollPositionChanged: {
+                if (!root.webLoading)
+                    root.htmlScrollY = Math.max(0, scrollPosition.y);
+            }
             onLoadingChanged: loadingInfo => {
-                if (loadingInfo.status === WebEngineLoadingInfo.LoadSucceededStatus)
+                if (loadingInfo.status === WebEngineLoadingInfo.LoadStartedStatus) {
+                    root.webLoading = true;
+                    root.htmlScrollY = 0;
+                } else if (loadingInfo.status === WebEngineLoadingInfo.LoadSucceededStatus || loadingInfo.status
+                           === WebEngineLoadingInfo.LoadFailedStatus || loadingInfo.status
+                           === WebEngineLoadingInfo.LoadStoppedStatus) {
+                    root.webLoading = false;
                     root.syncSpacer();
+                }
             }
             // Only our own loadHtml may navigate; a clicked link lands in
             // the examine dialog, nothing else leaves the page.

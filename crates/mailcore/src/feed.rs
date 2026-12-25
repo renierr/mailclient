@@ -562,6 +562,7 @@ pub fn message_json(db: &Db, folder_id: i64, uid: u32) -> Result<String> {
         .collect();
     let contacts: Vec<serde_json::Value> = contacts.iter().map(contact_json).collect();
     let date = short_date(m.date.as_deref());
+    let date_full = full_local_date(m.date.as_deref());
     let from = m.from_addr.as_deref().unwrap_or("?");
     let from_name = m.from_name.as_deref().unwrap_or("");
     let reply = crate::compose::reply_address(from, m.reply_to.as_deref().unwrap_or(""));
@@ -575,6 +576,7 @@ pub fn message_json(db: &Db, folder_id: i64, uid: u32) -> Result<String> {
         "reply_to_differs": reply.differs,
         "date": date.text,
         "date_key": date.key,
+        "date_full": date_full,
         "snippet": m.snippet.as_deref().unwrap_or(""),
         "unread": if is_trash { false } else { !m.is_read }, "starred": m.is_starred,
         "has_attachments": !files.is_empty(),

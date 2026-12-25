@@ -92,19 +92,22 @@ Rectangle {
     property bool showBack: false
     signal backRequested
 
-    // Keyed on the UID, not on `message` itself: the feed is re-parsed after
-    // every open, star, delete and sync, so `message` is a fresh object each
-    // time even when it is the same mail. Reloading WebEngine on object
-    // identity meant tearing the document down and back up on every click.
+    // Keyed on folder + UID, not on `message` itself: the feed is re-parsed
+    // after every open, star, delete and sync, so `message` is a fresh object
+    // each time even when it is the same mail. Including `folderId` ensures a
+    // jump to another folder's message with the same UID still resets.
     readonly property int messageUid: message !== undefined && message !== null ? message.uid : -1
+    readonly property string messageKey: root.messageUid >= 0 ? (root.folderId + ":" + root.messageUid) : ""
 
-    onMessageUidChanged: {
+    onMessageKeyChanged: {
         // One-shot remote consent is per-message.
         root.allowRemoteOnce = false;
         root.originalColors = false;
         root.remoteHtml = "";
         root.headerExpanded = false;
         root.hoveredLinkUrl = "";
+        root.htmlScrollY = 0;
+        root.webLoading = false;
         plainFlick.contentY = 0;
         plainText.deselect();
         root.loadHeaders();
@@ -122,6 +125,10 @@ Rectangle {
     onPaintModeChanged: root.reloadHtml()
     onFitLayoutChanged: root.reloadHtml()
     onReaderFontChanged: root.reloadHtml()
+    onVisibleChanged: {
+        if (root.visible)
+            root.syncSpacer();
+    }
 
     // Uncolored HTML mails keep paintMode === "theme" in both modes, so
     // flipping light/dark still needs a reload for the new sheet colours.
@@ -141,8 +148,11 @@ Rectangle {
     }
 
     function loadShownHtml() {
-        if (root.isHtml && bodyLoader.item)
+        if (root.isHtml && bodyLoader.item) {
+            root.webLoading = true;
+            root.htmlScrollY = 0;
             bodyLoader.item.loadHtml(root.wrapDoc(root.shownHtml), "");
+        }
     }
 
     function showRemoteOnce() {
@@ -283,9 +293,10 @@ Rectangle {
     readonly property bool replyToDiffers: !!root.message && root.message.reply_to_differs === true
     readonly property string toLine: root.joinAddrs(root.headersInfo.to)
     readonly property string ccLine: root.joinAddrs(root.headersInfo.cc)
-    readonly property string fullDate: (root.headersInfo.date || "") !== "" ? root.headersInfo.date : (root.message
-                                                                                                       ? root.message.date :
-                                                                                                         "")
+    readonly property string fullDate: (root.headersInfo.date || "") !== "" ? root.headersInfo.date : (root.message ? (
+                                                                                                                          root.message.date_full
+                                                                                                                          || root.message.date
+                                                                                                                          || "") : "")
 
     // Collapsible extra header info. Auto-collapses on narrow panes so the
     // body keeps its space; the chevron re-opens it on demand.
@@ -363,21 +374,36 @@ Rectangle {
     // Typed handle on the loaded HTML body (the Loader's `item` is a plain
     // QObject to the tooling).
     readonly property WebEngineView webView: bodyLoader.item as WebEngineView
+    // Tracked explicitly instead of binding directly to `webView.scrollPosition.y`:
+    // QtWebEngine can keep a stale scroll offset across `loadHtml()` or
+    // layout/view switches without emitting `scrollPositionChanged`, which left
+    // `headerBlock` pushed off the top of the viewport.
+    property real htmlScrollY: 0
+    property bool webLoading: false
     // Where the body is scrolled to. The header block follows it, so the
     // whole pane reads as one scrolling page.
-    readonly property real contentScrollY: root.isHtml ? (root.webView ? root.webView.scrollPosition.y : 0) :
-                                                         plainFlick.contentY
+    readonly property real contentScrollY: root.isHtml ? root.htmlScrollY : plainFlick.contentY
     // The header overlay stops short of the body's own scrollbar.
     readonly property int scrollGutter: 12
 
-    // Keep the document's top spacer as tall as the header block above it.
+    // Keep the document's top spacer as tall as the header block above it,
+    // and reconcile `htmlScrollY` against the document's real `window.scrollY`.
     // ApplicationWorld: `javascriptEnabled` only governs the mail's own
     // (main-world) scripts, and the mail has none — the sanitizer strips them.
     function syncSpacer() {
+        Qt.callLater(root.runSyncSpacer);
+    }
+
+    function runSyncSpacer() {
         if (!root.isHtml || !root.webView)
             return;
-        root.webView.runJavaScript("var e=document.getElementById('mc-top');if(e)e.style.height='" + Math.ceil(
-                                       headerBlock.height) + "px';", WebEngineScript.ApplicationWorld);
+        var h = Math.ceil(headerBlock.height);
+        root.webView.runJavaScript("(function(){var e=document.getElementById('mc-top');if(e)e.style.height='" + h
+                                   + "px';return window.scrollY||document.documentElement.scrollTop||0;})()",
+                                   WebEngineScript.ApplicationWorld, function (y) {
+                                       if (!root.webLoading && root.isHtml)
+                                           root.htmlScrollY = (typeof y === "number" && y > 0) ? y : 0;
+                                   });
     }
 
     // --- content ------------------------------------------------------------
@@ -484,7 +510,12 @@ Rectangle {
                 visible: root.isHtml
                 active: root.message !== undefined && root.isHtml
                 sourceComponent: webComp
-                onLoaded: root.reloadHtml()
+                onLoaded: {
+                    root.htmlScrollY = 0;
+                    root.reloadHtml();
+                }
+                onWidthChanged: root.syncSpacer()
+                onHeightChanged: root.syncSpacer()
             }
 
             // Right-clicks over a link open our menu instead of Chromium's
@@ -511,8 +542,9 @@ Rectangle {
         // in here takes the wheel.
         Rectangle {
             id: headerBlock
-            y: -root.contentScrollY
-            width: parent.width - root.scrollGutter
+            z: 2
+            y: -Math.max(0, root.contentScrollY)
+            width: Math.max(0, parent.width - root.scrollGutter)
             height: headerStack.implicitHeight
             color: Theme.bg
             onHeightChanged: root.syncSpacer()
@@ -596,12 +628,9 @@ Rectangle {
                                     }
                                     Label {
                                         Layout.alignment: Qt.AlignTop
-                                        // `date_key` names the one case whose text is
-                                        // a word; mailcore cannot translate it itself
-                                        // (see feed::ShortDate).
-                                        text: !root.message ? "" : root.message.date_key === "yesterday" ? qsTr(
-                                                                                                               "Yesterday") :
-                                                                                                           root.message.date
+                                        // Full local date and time (`feed::message_json` `date_full`).
+                                        text: !root.message ? "" : (root.message.date_full || root.fullDate
+                                                                    || root.message.date || "")
                                         color: Theme.textMuted
                                         font.pixelSize: Theme.fontSmall
                                     }
@@ -1057,11 +1086,22 @@ Rectangle {
             settings.localStorageEnabled: false
             settings.navigateOnDropEnabled: false
             settings.javascriptCanOpenWindows: false
+            onScrollPositionChanged: {
+                if (!root.webLoading)
+                    root.htmlScrollY = Math.max(0, scrollPosition.y);
+            }
             // `hoveredUrl` is a QUrl: stringify explicitly, "" when the mouse
             // leaves a link (which hides the statusline again).
             onLoadingChanged: loadingInfo => {
-                if (loadingInfo.status === WebEngineLoadingInfo.LoadSucceededStatus)
+                if (loadingInfo.status === WebEngineLoadingInfo.LoadStartedStatus) {
+                    root.webLoading = true;
+                    root.htmlScrollY = 0;
+                } else if (loadingInfo.status === WebEngineLoadingInfo.LoadSucceededStatus || loadingInfo.status
+                           === WebEngineLoadingInfo.LoadFailedStatus || loadingInfo.status
+                           === WebEngineLoadingInfo.LoadStoppedStatus) {
+                    root.webLoading = false;
                     root.syncSpacer();
+                }
             }
             onLinkHovered: hoveredUrl => {
                 root.hoveredLinkUrl = hoveredUrl ? hoveredUrl.toString() : "";
