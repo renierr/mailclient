@@ -91,6 +91,12 @@ QtObject {
     readonly property int fontMedium: Math.round(15 * uiScale)
     readonly property int fontTitle: Math.round(20 * uiScale)
 
+    // Scale sender-defined px/pt sizes too. The QML header and its spacer
+    // already use window pixels, so keep the spacer at its original height.
+    function readerCss(zoom: real): string {
+        return webScrollbarCss() + "body{zoom:" + zoom + "}#mc-top{zoom:" + (1 / zoom) + "}";
+    }
+
     // Scrollbars inside WebEngine pages (reader, composer editor) are app
     // chrome, not content: thin and in the app's colours (as the QML
     // ScrollBars: border handle, muted on hover) in every paint mode. Chromium honours the standard properties and then ignores

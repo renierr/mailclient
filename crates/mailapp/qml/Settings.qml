@@ -703,7 +703,7 @@ AppDialog {
                         caption: qsTr("Mail text size")
                         model: root.choiceLabels("reader_font_size")
                         currentIndex: root.choiceIndex("reader_font_size", root.localReaderFont)
-                        help: qsTr("Applies to plain-text mail; HTML mail brings its own sizes.")
+                        help: qsTr("Scales plain text and HTML messages, including text with a fixed font size.")
                         onChosen: index => {
                             root.localReaderFont = root.choiceValue("reader_font_size", index);
                         }

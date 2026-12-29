@@ -24,11 +24,11 @@ Dialog {
     property bool rememberGeometry: true
     property string subtitle: ""
     property bool showHeaderCloseButton: false
-    property int headerHeight: subtitle !== "" ? 52 : 48
+    property int headerHeight: Math.max(subtitle !== "" ? 52 : 48, headerRow.implicitHeight + Theme.md)
     property alias headerExtra: headerExtraItem.data
 
-    property real wantW: preferredWidth
-    property real wantH: preferredHeight
+    property real wantW: Math.round(preferredWidth * Theme.uiScale)
+    property real wantH: Math.round(preferredHeight * Theme.uiScale)
     property real wantX: 0
     property real wantY: 0
     property bool positioned: false
@@ -46,8 +46,8 @@ Dialog {
     y: positioned ? Math.round(Math.max(0, Math.min(wantY, hostH - height))) : Math.round((hostH - height) / 2)
 
     function applyDefaultGeometry() {
-        wantW = preferredWidth;
-        wantH = preferredHeight;
+        wantW = Math.round(preferredWidth * Theme.uiScale);
+        wantH = Math.round(preferredHeight * Theme.uiScale);
         positioned = false;
     }
 
@@ -124,6 +124,7 @@ Dialog {
         }
 
         RowLayout {
+            id: headerRow
             anchors.fill: parent
             anchors.leftMargin: Theme.lg
             anchors.rightMargin: Theme.lg

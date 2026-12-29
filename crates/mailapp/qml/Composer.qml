@@ -28,8 +28,8 @@ Dialog {
 
     readonly property int minWidth: 520
     readonly property int minHeight: 360
-    readonly property int preferredW: 760
-    readonly property int preferredH: 640
+    readonly property int preferredW: Math.round(760 * Theme.uiScale)
+    readonly property int preferredH: Math.round(640 * Theme.uiScale)
 
     property real wantW: preferredW
     property real wantH: preferredH
@@ -81,7 +81,11 @@ Dialog {
         wantH = nh;
     }
 
-    onOpened: applyDefaultGeometry()
+    onOpened: {
+        applyDefaultGeometry();
+        formViewport.contentX = 0;
+        formViewport.contentY = 0;
+    }
 
     signal statusMessage(string text)
     signal sendRequested(string payload)
@@ -185,9 +189,10 @@ Dialog {
     }
 
     header: Rectangle {
-        implicitHeight: 48
+        implicitHeight: Math.max(48, composeTitle.implicitHeight + 2 * Theme.sm)
         color: "transparent"
         Label {
+            id: composeTitle
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.leftMargin: Theme.lg
@@ -200,6 +205,9 @@ Dialog {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
             anchors.rightMargin: Theme.lg
+            width: Math.max(0, parent.width - composeTitle.width - 3 * Theme.lg)
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
             text: root.formatNote
             color: Theme.textMuted
             font.pixelSize: Theme.fontTiny
@@ -558,8 +566,23 @@ Dialog {
         }
     }
 
-    ColumnLayout {
+    // Keep the editor and actions reachable even when the host caps the dialog size.
+    Flickable {
+        id: formViewport
         anchors.fill: parent
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        contentWidth: Math.max(width, Math.round(360 * Theme.uiScale), actions.implicitWidth)
+        contentHeight: Math.max(height, composeForm.implicitHeight)
+        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.horizontal: ScrollBar {}
+    }
+
+    ColumnLayout {
+        id: composeForm
+        parent: formViewport.contentItem
+        width: formViewport.contentWidth
+        height: formViewport.contentHeight
         spacing: Theme.sm
         enabled: !root.saving
 
@@ -859,6 +882,7 @@ Dialog {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            implicitHeight: 8 * Theme.fontBase
             radius: Theme.radius
             color: Theme.bg
             border.width: 1
@@ -910,6 +934,7 @@ Dialog {
 
         // --- actions ------------------------------------------------------
         RowLayout {
+            id: actions
             Layout.fillWidth: true
             spacing: Theme.sm
             Label {

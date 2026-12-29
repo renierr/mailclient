@@ -128,6 +128,7 @@ ApplicationWindow {
     EmlViewer {
         id: emlViewer
         backend: backend
+        readerFont: appSettings.reader_font_size
     }
 
     SettingsBridge {
@@ -1601,6 +1602,7 @@ ApplicationWindow {
                 visible: !root.compactToolbar
                 enabled: !root.combinedOpen
                 text: root.width > 640 ? qsTr("Folder") : ""
+                font.pixelSize: Theme.fontBase
                 Accessible.name: qsTr("Search only the current folder")
                 ToolTip.text: qsTr("Search only the current folder")
                 ToolTip.visible: hovered
@@ -1898,7 +1900,7 @@ ApplicationWindow {
     }
 
     footer: Rectangle {
-        implicitHeight: 26
+        implicitHeight: Theme.miniButton + 2
         color: Theme.bgAlt
 
         Rectangle {

@@ -771,6 +771,7 @@ Rectangle {
         // Header: selection toggle, which folder, how many, sort + select menus.
         Rectangle {
             id: headerBar
+            objectName: "messageListHeader"
             width: parent.width
             implicitHeight: headerCol.implicitHeight
             color: Theme.bgAlt
@@ -787,7 +788,7 @@ Rectangle {
 
                 RowLayout {
                     width: parent.width
-                    height: 38
+                    height: Math.max(Theme.controlHeight, implicitHeight) + 6
                     spacing: 2
 
                     // Selection-mode toggle: checkboxes stay out of the way
@@ -845,6 +846,7 @@ Rectangle {
 
                     Label {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.similarSubject !== "" ? qsTr("Similar messages") : root.searching ? qsTr(
                                                                                                            "Search results") :
                                                                                                        root.folderName
@@ -857,6 +859,8 @@ Rectangle {
                         elide: Text.ElideRight
                     }
                     Label {
+                        Layout.maximumWidth: Math.max(0, headerBar.width * 0.32)
+                        elide: Text.ElideRight
                         text: root.similarSubject !== "" ? qsTr("%n result(s)", "", filtered.count) : root.searching ? (
                                                                                                                            root.searchFolder
                                                                                                                            !== "" ? qsTr(
@@ -894,7 +898,8 @@ Rectangle {
                         onClicked: sortMenu.popup()
                     }
                     Label {
-                        visible: !root.searching && (!root.combined || root.filterText === "")
+                        visible: !root.searching && (!root.combined || root.filterText === "") && !root.selectionMode
+                                 && headerBar.width >= 220 * Theme.uiScale
                         text: root.sortLabel()
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontTiny
@@ -1429,7 +1434,8 @@ Rectangle {
             // Hidden for an empty folder the server agrees is empty: the
             // list's own empty text says so.
             implicitHeight: (root.combined ? root.combinedHasMore : root.folderName !== "" && root.olderState !== ""
-                                             && root.olderState !== "empty") ? 56 : 0
+                                             && root.olderState !== "empty") ? Math.max(56, Theme.controlHeight + 2
+                                                                                        * Theme.xs) : 0
             visible: implicitHeight > 0
             color: Theme.bgAlt
             clip: true

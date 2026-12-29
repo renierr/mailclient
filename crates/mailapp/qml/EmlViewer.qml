@@ -16,6 +16,10 @@ AppDialog {
     id: root
 
     property var backend
+    property string readerFont: "normal"
+    readonly property real htmlZoom: Theme.uiScale * (root.backend ? root.backend.reader_text_scale(root.readerFont) :
+                                                                     1)
+
     property string emlPath: ""
     property var message
     property string error: ""
@@ -95,10 +99,11 @@ AppDialog {
                                                                                                  root.allowRemote,
                                                                                                  "top_space": Math.ceil(
                                                                                                                   headerBlock.height),
-                                                                                                 "scale": Theme.uiScale,
+                                                                                                 "scale": 1,
                                                                                                  "fit": true,
                                                                                                  "extra_css":
-                                                                                                 Theme.webScrollbarCss()
+                                                                                                 Theme.readerCss(
+                                                                                                     root.htmlZoom)
                                                                                              }));
         if (url === "")
             return;
@@ -114,12 +119,12 @@ AppDialog {
     }
 
     function runSyncSpacer() {
-        if (!root.isHtml || !root.webView)
+        if (!root.isHtml || !root.webView || root.webLoading)
             return;
         var h = Math.ceil(headerBlock.height);
         root.webView.runJavaScript("(function(){var e=document.getElementById('mc-top');if(e)e.style.height='" + h
-                                   + "px';return window.scrollY||document.documentElement.scrollTop||0;})()",
-                                   WebEngineScript.ApplicationWorld, function (y) {
+                                   + "px';return window.scrollY||0;})()", WebEngineScript.ApplicationWorld, function (
+                                       y) {
                                        if (!root.webLoading && root.isHtml)
                                            root.htmlScrollY = (typeof y === "number" && y > 0) ? y : 0;
                                    });
@@ -151,6 +156,8 @@ AppDialog {
     }
 
     onMessageChanged: Qt.callLater(root.renderDocument)
+    onHtmlZoomChanged: if (root.visible)
+                           Qt.callLater(root.renderDocument)
     onAllowRemoteChanged: root.reload()
     onClosed: {
         if (root.backend && root.backend.clear_reader_document)
@@ -252,6 +259,8 @@ AppDialog {
                     topPadding: Theme.lg
                     bottomPadding: Theme.lg
                     copyAllWhenUnselected: false
+                    font.pixelSize: root.readerFont === "small" ? Theme.fontSmall : root.readerFont === "large" ? Theme.fontMedium :
+                                                                                                                  Theme.fontBase
                     text: root.message && !root.isHtml ? root.message.body_text || "" : ""
                 }
             }

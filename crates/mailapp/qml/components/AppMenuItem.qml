@@ -21,7 +21,7 @@ MenuItem {
 
     // The accessible name. The visible rows below render `label` themselves.
     text: label
-    implicitHeight: 32
+    implicitHeight: Theme.controlHeight
 
     contentItem: Row {
         spacing: Theme.sm
@@ -30,7 +30,8 @@ MenuItem {
         // item carries no glyph.
         Text {
             visible: root.glyph !== ""
-            width: visible ? 20 : 0
+            width: visible ? Theme.pillHeight : 0
+            anchors.verticalCenter: parent.verticalCenter
             text: root.glyph
             font.family: Icons.fontFamily
             font.pixelSize: Theme.fontMedium
@@ -41,7 +42,8 @@ MenuItem {
         }
         Text {
             text: root.label
-            width: root.availableWidth - (root.glyph !== "" ? 20 + parent.spacing : 0)
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.availableWidth - (root.glyph !== "" ? Theme.pillHeight + parent.spacing : 0)
             color: root.enabled ? Theme.text : Theme.textMuted
             font.pixelSize: Theme.fontBase
             verticalAlignment: Text.AlignVCenter

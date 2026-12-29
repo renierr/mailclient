@@ -15,7 +15,7 @@ Menu {
 
     delegate: MenuItem {
         id: menuItem
-        implicitHeight: 32
+        implicitHeight: Theme.controlHeight
 
         arrow: Text {
             x: menuItem.width - width - Theme.sm
@@ -32,7 +32,8 @@ Menu {
 
             Text {
                 visible: menuItem.icon.name !== ""
-                width: visible ? 20 : 0
+                width: visible ? Theme.pillHeight : 0
+                anchors.verticalCenter: parent.verticalCenter
                 text: menuItem.icon.name
                 font.family: Icons.fontFamily
                 font.pixelSize: Theme.fontMedium
@@ -43,8 +44,11 @@ Menu {
             }
             Text {
                 text: menuItem.text
-                width: menuItem.availableWidth - (menuItem.icon.name !== "" ? 20 + parent.spacing : 0) - (menuItem.subMenu !== null
-                                                                                                          ? 20 : 0)
+                anchors.verticalCenter: parent.verticalCenter
+                width: menuItem.availableWidth - (menuItem.icon.name !== "" ? Theme.pillHeight + parent.spacing : 0) - (menuItem.subMenu
+                                                                                                                        !== null
+                                                                                                                        ? Theme.pillHeight :
+                                                                                                                          0)
                 color: menuItem.enabled ? Theme.text : Theme.textMuted
                 font.pixelSize: Theme.fontBase
                 verticalAlignment: Text.AlignVCenter

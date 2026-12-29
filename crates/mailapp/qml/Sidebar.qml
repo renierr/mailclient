@@ -132,6 +132,7 @@ Rectangle {
         // Adding and managing accounts live in the toolbar's Accounts entry.
         ItemDelegate {
             id: accountChip
+            objectName: "accountChip"
             readonly property bool canSwitch: !!root.accounts && root.accounts.count > 1
             // The current account's feed row, for its badge.
             readonly property var currentAccount: {
@@ -144,7 +145,8 @@ Rectangle {
             }
             Layout.fillWidth: true
             Layout.margins: Theme.sm
-            implicitHeight: 48
+            implicitHeight: Math.max(48, implicitContentHeight + 2 * Theme.sm)
+            Layout.minimumHeight: implicitHeight
             hoverEnabled: canSwitch
             onClicked: {
                 if (canSwitch)
@@ -189,6 +191,7 @@ Rectangle {
                     visible: accountChip.canSwitch
                     text: Icons.expandMore
                     font.family: Icons.fontFamily
+                    font.pixelSize: Theme.fontSmall
                     color: Theme.textMuted
                 }
             }
@@ -363,13 +366,13 @@ Rectangle {
                     // children hold the same slot, keeping pills aligned.
                     Item {
                         visible: folderRow.model.collapsible !== true
-                        Layout.preferredWidth: 24
+                        Layout.preferredWidth: Theme.miniButton
                         Layout.preferredHeight: 1
                     }
                     IconButton {
                         visible: folderRow.model.collapsible === true
-                        Layout.preferredWidth: 24
-                        Layout.preferredHeight: 24
+                        Layout.preferredWidth: Theme.miniButton
+                        Layout.preferredHeight: Theme.miniButton
                         text: folderRow.model.expanded === true ? Icons.expandLess : Icons.expandMore
                         iconFont: true
                         fontSize: Theme.fontSmall
@@ -437,7 +440,7 @@ Rectangle {
                     }
                 }
                 Item {
-                    Layout.preferredWidth: 24
+                    Layout.preferredWidth: Theme.miniButton
                     Layout.preferredHeight: 1
                 }
             }

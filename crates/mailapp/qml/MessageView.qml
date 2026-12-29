@@ -30,9 +30,7 @@ Rectangle {
     // linkHovered signal; "" when hovering nothing). Drives the statusline
     // and the custom link context menu.
     property string hoveredLinkUrl: ""
-    // "small" | "normal" (default) | "large": plain-text body size, bound to
-    // the `reader_font_size` setting via Main. HTML mail takes it as the
-    // document's base size; sizes a mail sets itself stay its own.
+    // Mail text size applies to plain text and the entire HTML body.
     property string readerFont: "normal"
     // What a link click does: `examine` (default, safety dialog first) or
     // `browser` (open directly). Bound to the `link_click_action` setting
@@ -83,8 +81,11 @@ Rectangle {
     // Fixed-width newsletters are loosened below this page width (0: the
     // mail has none); shown as sent, they keep their design.
     readonly property int fitBelow: root.isHtml && root.backend ? root.backend.reader_fit_below(root.shownHtml) : 0
+    readonly property real htmlZoom: Theme.uiScale * (root.backend ? root.backend.reader_text_scale(root.readerFont) :
+                                                                     1)
+
     readonly property bool fitLayout: !root.originalColors && root.fitBelow > 0 && bodyLoader.width > 0
-                                      && bodyLoader.width < root.fitBelow
+                                      && bodyLoader.width / root.htmlZoom < root.fitBelow
     property bool isFullscreen: false
     signal fullscreenRequested
     // Narrower layouts give the reader the whole content area; the chevron
@@ -124,7 +125,7 @@ Rectangle {
     onAllowRemoteOnceChanged: root.reloadHtml()
     onPaintModeChanged: root.reloadHtml()
     onFitLayoutChanged: root.reloadHtml()
-    onReaderFontChanged: root.reloadHtml()
+    onHtmlZoomChanged: root.reloadHtml()
     onVisibleChanged: {
         if (root.visible)
             root.syncSpacer();
@@ -367,12 +368,9 @@ Rectangle {
                                                                              // `syncSpacer`).
                                                                              "top_space": Math.ceil(headerBlock.height),
                                                                              "allow_remote": root.effectiveAutoLoad(),
-                                                                             // Reader text size on top of the interface scale.
-                                                                             "scale": Theme.uiScale
-                                                                                      * root.backend.reader_text_scale(
-                                                                                          root.readerFont),
+                                                                             "scale": 1,
                                                                              "fit": root.fitLayout,
-                                                                             "extra_css": Theme.webScrollbarCss()
+                                                                             "extra_css": Theme.readerCss(root.htmlZoom)
                                                                          }));
     }
 
@@ -400,12 +398,12 @@ Rectangle {
     }
 
     function runSyncSpacer() {
-        if (!root.isHtml || !root.webView)
+        if (!root.isHtml || !root.webView || root.webLoading)
             return;
         var h = Math.ceil(headerBlock.height);
         root.webView.runJavaScript("(function(){var e=document.getElementById('mc-top');if(e)e.style.height='" + h
-                                   + "px';return window.scrollY||document.documentElement.scrollTop||0;})()",
-                                   WebEngineScript.ApplicationWorld, function (y) {
+                                   + "px';return window.scrollY||0;})()", WebEngineScript.ApplicationWorld, function (
+                                       y) {
                                        if (!root.webLoading && root.isHtml)
                                            root.htmlScrollY = (typeof y === "number" && y > 0) ? y : 0;
                                    });
