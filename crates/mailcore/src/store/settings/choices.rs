@@ -126,6 +126,19 @@ pub fn choices_json() -> String {
     serde_json::to_string(&choices()).unwrap_or_else(|_| "{}".to_string())
 }
 
+/// The Qt form offers larger sizes without changing the Android density range.
+pub fn desktop_choices_json() -> String {
+    let mut listed = choices();
+    if let Some(scale) = listed.get_mut(UI_SCALE) {
+        scale.values.extend(
+            DESKTOP_EXTRA_PERCENT
+                .iter()
+                .map(|&p| json!(f64::from(p) / 100.0)),
+        );
+    }
+    serde_json::to_string(&listed).unwrap_or_else(|_| "{}".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

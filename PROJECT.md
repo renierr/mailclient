@@ -484,7 +484,7 @@ the open Qt ↔ native differences are listed at the end.
 
 | Feature | Qt | Flutter | Native | Notes |
 |---|---|---|---|---|
-| Full settings (interface/mailbox/reading/composing/sync/maintenance/about) | ✅ dialog | ✅ page | ✅ page | Touch: full page, section rail where there is room, tabs (native) or a dropdown (Flutter) on a phone; draft + Save writes only changed keys. Native asks before discarding unsaved changes and applies the interface scale to every dp, and adds a Privacy section for the app lock (Android only) |
+| Full settings (interface/mailbox/reading/composing/sync/maintenance/about) | ✅ dialog | ✅ page | ✅ page | Qt previews interface sizes up to 250% before Save and adapts pane widths above 150%. Touch: full page, section rail where there is room, tabs (native) or a dropdown (Flutter) on a phone; draft + Save writes only changed keys. Native asks before discarding unsaved changes and applies the interface scale (up to 150%) to every dp, and adds a Privacy section for the app lock (Android only) |
 | Per-account overrides, About + server capabilities | ✅ | ✅ | ✅ | |
 
 ### Background & notifications (Android)

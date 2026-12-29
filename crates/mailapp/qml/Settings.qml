@@ -118,10 +118,13 @@ AppDialog {
             text: caption
             color: Theme.text
             font.pixelSize: Theme.fontBase
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
         }
         AppComboBox {
             id: combo
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             onActivated: index => chosen(index)
         }
         Label {
@@ -688,6 +691,13 @@ AppDialog {
                         onChosen: index => {
                             root.localUiScale = root.choiceValue("ui_scale", index);
                         }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: qsTr("Preview: Inbox · New message")
+                        color: Theme.text
+                        font.pixelSize: Theme.baseFontAt(root.localUiScale)
                     }
                     ChoiceRow {
                         caption: qsTr("Mail text size")

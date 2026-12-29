@@ -11,7 +11,7 @@ use crate::store::account_settings::{format_time, parse_time};
 
 mod choices;
 
-pub use choices::{choices, choices_json, Choice};
+pub use choices::{choices, choices_json, desktop_choices_json, Choice};
 
 /// Save a sent-mail copy into the Sent folder (default: on).
 pub const SENT_COPY_ENABLED: &str = "sent_copy_enabled";
@@ -95,9 +95,9 @@ pub const MAX_INLINE_IMAGE_MB: &str = "max_inline_image_mb";
 /// Maximum size of one outgoing attachment, in MiB (default: `25`;
 /// `0` = no limit).
 pub const MAX_ATTACHMENT_MB: &str = "max_attachment_mb";
-/// Interface scale factor (`1` = 100%, default). Snapped to the supported
-/// steps `1` | `1.1` | `1.25` | `1.5`; unknown values fall back to `1`.
+/// Interface scale factor (`1` = 100%, default). Qt offers extra steps above 150%.
 pub const UI_SCALE: &str = "ui_scale";
+const DESKTOP_EXTRA_PERCENT: &[u16] = &[160, 175, 190, 200, 225, 250];
 /// Interface appearance mode: `system` (default, follow the desktop/OS
 /// preference) | `light` | `dark`. Unknown/empty values fall back to `system`.
 pub const THEME_MODE: &str = "theme_mode";
@@ -754,9 +754,7 @@ pub fn get_signature_text(db: &Db) -> String {
     }
 }
 
-/// Snap an interface scale into the supported steps
-/// (`1` | `1.1` | `1.25` | `1.5`). Everything above snaps back down —
-/// fixed control boxes are audited up to 150%.
+/// Shared steps for the mobile clients, capped at 150%.
 #[must_use]
 pub fn normalize_ui_scale(raw: f32) -> f32 {
     if !raw.is_finite() {
@@ -773,34 +771,44 @@ pub fn normalize_ui_scale(raw: f32) -> f32 {
     }
 }
 
-/// Current interface scale, resilient to unknown stored values.
-pub fn get_ui_scale(db: &Db) -> f32 {
+fn stored_ui_scale(db: &Db) -> f32 {
     match get(db, UI_SCALE) {
-        Ok(Some(v)) => v
-            .trim()
-            .parse::<f32>()
-            .map(normalize_ui_scale)
-            .unwrap_or(1.0),
+        Ok(Some(v)) => v.trim().parse::<f32>().unwrap_or(1.0),
         _ => 1.0,
     }
 }
 
+/// Current interface scale, resilient to unknown stored values.
+pub fn get_ui_scale(db: &Db) -> f32 {
+    normalize_ui_scale(stored_ui_scale(db))
+}
+
 /// Store an interface scale (snapped first).
 pub fn set_ui_scale(db: &Db, value: f32) -> Result<()> {
-    let snapped = normalize_ui_scale(value);
-    set(
-        db,
-        UI_SCALE,
-        if snapped == 1.1 {
-            "1.1"
-        } else if snapped == 1.25 {
-            "1.25"
-        } else if snapped == 1.5 {
-            "1.5"
-        } else {
-            "1"
-        },
-    )
+    set(db, UI_SCALE, &normalize_ui_scale(value).to_string())
+}
+
+fn desktop_ui_scale(raw: f32) -> f32 {
+    if !raw.is_finite() || raw <= 1.5 {
+        return normalize_ui_scale(raw);
+    }
+    let mut lower = 150;
+    for &upper in DESKTOP_EXTRA_PERCENT {
+        if raw < f32::from(lower + upper) / 200.0 {
+            break;
+        }
+        lower = upper;
+    }
+    f32::from(lower) / 100.0
+}
+
+/// Qt scales its own controls rather than the entire mobile density.
+pub fn get_desktop_ui_scale(db: &Db) -> f32 {
+    desktop_ui_scale(stored_ui_scale(db))
+}
+
+pub fn set_desktop_ui_scale(db: &Db, value: f32) -> Result<()> {
+    set(db, UI_SCALE, &desktop_ui_scale(value).to_string())
 }
 
 /// Validated appearance mode: `system` | `light` | `dark`.
@@ -1150,6 +1158,24 @@ mod tests {
         assert_eq!(get_app_lock_after(&db), 60);
         set_many(&db, &[(APP_LOCK_ENABLED.into(), "1".into())]).unwrap();
         assert!(get_bool(&db, APP_LOCK_ENABLED).unwrap());
+    }
+
+    #[test]
+    fn qt_scales_round_trip_without_enlarging_mobile_choices() {
+        let db = Db::open_in_memory().unwrap();
+        let desktop: serde_json::Value = serde_json::from_str(&desktop_choices_json()).unwrap();
+        assert_eq!(choices()[UI_SCALE].values.len(), 4);
+        let scales = desktop[UI_SCALE]["values"].as_array().unwrap();
+        assert_eq!(scales.len(), 4 + DESKTOP_EXTRA_PERCENT.len());
+        for scale in scales {
+            let value = scale.as_f64().unwrap() as f32;
+            set_desktop_ui_scale(&db, value).unwrap();
+            assert_eq!(get_desktop_ui_scale(&db), value);
+            assert_eq!(get_ui_scale(&db), value.min(1.5));
+        }
+        assert_eq!(desktop_ui_scale(1.875), 1.9);
+        assert_eq!(desktop_ui_scale(3.0), 2.5);
+        assert_eq!(desktop_ui_scale(f32::NAN), 1.0);
     }
 
     #[test]

@@ -42,7 +42,7 @@ impl qobject::SettingsBridge {
     }
 
     pub fn choices_json(&self) -> QString {
-        qstring(&mailcore::store::settings::choices_json())
+        qstring(&mailcore::store::settings::desktop_choices_json())
     }
 
     pub fn quiet_time_value(&self, text: &QString) -> QString {
@@ -185,7 +185,7 @@ impl qobject::SettingsBridge {
                 mailcore::store::settings::get_max_attachment_mb(db).min(i32::MAX as i64) as i32,
             );
             self.as_mut()
-                .set_ui_scale(mailcore::store::settings::get_ui_scale(db));
+                .set_ui_scale(mailcore::store::settings::get_desktop_ui_scale(db));
             self.as_mut()
                 .set_theme_mode(qstring(&mailcore::store::settings::get_theme_mode(db)));
         }
@@ -441,7 +441,7 @@ impl qobject::SettingsBridge {
         );
         note(
             "interface scale",
-            mailcore::store::settings::set_ui_scale(db, ui_scale),
+            mailcore::store::settings::set_desktop_ui_scale(db, ui_scale),
         );
         note(
             "theme",

@@ -36,9 +36,10 @@ QtObject {
     // compositor scale; this multiplies on top for users who want the app
     // itself larger (desktop text-size settings don't reach Qt). Type,
     // text-bearing heights and fixed control boxes scale — spacing, radii
-    // and dialog widths stay put so layouts never clip. Supported steps:
-    // 100% | 110% | 125% | 150% (see `normalize_ui_scale`).
+    // and dialog widths stay put. The Qt settings feed supplies the steps.
     property real uiScale: 1.0
+    // Keep the original pane proportions through 150%, then make room for larger type.
+    readonly property real paneScale: Math.max(1, uiScale / 1.5)
 
     // --- surfaces ---------------------------------------------------------
     readonly property color bg: dark ? "#16181d" : "#ffffff"
@@ -74,7 +75,7 @@ QtObject {
 
     // Fixed control boxes holding scaled text (buttons, inputs, combos,
     // icon buttons, checkboxes, pills). Everything text-bearing must read
-    // one of these instead of a literal, or 150% clips.
+    // one of these instead of a literal to avoid clipping.
     readonly property int controlHeight: Math.round(32 * uiScale)
     readonly property int miniButton: Math.round(24 * uiScale)
     readonly property int checkSize: Math.round(18 * uiScale)
@@ -83,7 +84,10 @@ QtObject {
     // --- type -------------------------------------------------------------
     readonly property int fontTiny: Math.round(11 * uiScale)
     readonly property int fontSmall: Math.round(12 * uiScale)
-    readonly property int fontBase: Math.round(13 * uiScale)
+    readonly property int fontBase: baseFontAt(uiScale)
+    function baseFontAt(scale: real): int {
+        return Math.round(13 * scale);
+    }
     readonly property int fontMedium: Math.round(15 * uiScale)
     readonly property int fontTitle: Math.round(20 * uiScale)
 

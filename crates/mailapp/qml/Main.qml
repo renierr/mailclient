@@ -78,8 +78,8 @@ ApplicationWindow {
     // the reader (whichever the selection calls for); narrow shows one pane
     // at a time and navigates between them. The manual sidebar toggle only
     // exists where there is a choice — the wide layout.
-    readonly property bool wideLayout: root.width >= 1100
-    readonly property bool mediumLayout: root.width >= 720 && root.width < 1100
+    readonly property bool wideLayout: root.width >= 1100 * Theme.paneScale
+    readonly property bool mediumLayout: !root.wideLayout && root.width >= 720 * Theme.paneScale
     property bool sidebarOpen: true
     // The Outbox pane stands in for the message list and reader (sidebar
     // entry or status-bar pill); picking a folder closes it.
@@ -1732,8 +1732,8 @@ ApplicationWindow {
                                                                                                          root.narrowPane
                                                                                                          === "folders")
             enabled: visible
-            SplitView.preferredWidth: 250
-            SplitView.minimumWidth: 160
+            SplitView.preferredWidth: Math.round(250 * Theme.paneScale)
+            SplitView.minimumWidth: Math.round(160 * Theme.paneScale)
             folders: folderModel
             accounts: accountModel
             backend: backend
@@ -1757,9 +1757,9 @@ ApplicationWindow {
                                                                                       ? root.currentUid < 0 :
                                                                                         root.narrowPane === "list")
             enabled: visible
-            SplitView.preferredWidth: 360
+            SplitView.preferredWidth: Math.round(360 * Theme.paneScale)
             SplitView.fillWidth: root.combinedOpen
-            SplitView.minimumWidth: 240
+            SplitView.minimumWidth: Math.min(root.width, Math.round(240 * Theme.paneScale))
             combined: root.combinedOpen
             combinedTotal: root.combinedCounts.total || 0
             messages: root.combinedOpen ? root.combinedRows : root.messageRows
