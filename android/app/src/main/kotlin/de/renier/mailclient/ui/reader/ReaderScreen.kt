@@ -477,7 +477,7 @@ fun ReaderScreen(
                     allowRemote = allowRemote,
                     // Reader text size x interface scale x system font
                     // size; the shell's density does not reach the page.
-                    textZoom = (100 * prefs.scale * state.uiScale * fontScale).toInt(),
+                    textZoom = (100 * prefs.scale * state.uiScale * fontScale * prefs.htmlZoom).toInt(),
                     // "As sent" shows the original fixed widths too.
                     fitWidths = !originalColors,
                     fitBelow = fitBelow,
@@ -491,7 +491,7 @@ fun ReaderScreen(
                     SelectionContainer {
                         Text(
                             m.optString("body_text"),
-                            fontSize = (16 * prefs.scale).sp,
+                            fontSize = (16 * prefs.scale * prefs.plainZoom).sp,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                         )
                     }

@@ -41,6 +41,8 @@ data class ReaderPrefs(
     val linkClickAction: String = "examine",
     // Text size multiplier: the Qt reader's 12 / 14 / 18 px steps.
     val scale: Float = 1f,
+    val plainZoom: Float = 1f,
+    val htmlZoom: Float = 1f,
 )
 
 data class MessageRow(

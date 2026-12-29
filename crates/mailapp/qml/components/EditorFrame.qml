@@ -27,6 +27,7 @@ Item {
     // Reader text size (`reader_font_size` via Composer): scales the body
     // like the reader, through the core's factor.
     property string readerFont: "normal"
+    property real composeZoom: 1
 
     // Live formatting state, pushed by the document (its title, see
     // `onTitleChanged`) so the toolbar shows what the caret is inside of.
@@ -189,6 +190,8 @@ Item {
 
     WebEngineView {
         id: view
+        // A view-only zoom never becomes part of the saved or sent HTML.
+        zoomFactor: root.composeZoom
         anchors.fill: parent
         backgroundColor: Theme.bg
 

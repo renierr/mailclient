@@ -129,6 +129,8 @@ ApplicationWindow {
         id: emlViewer
         backend: backend
         readerFont: appSettings.reader_font_size
+        plainZoom: appSettings.plain_zoom / 100
+        htmlBoost: appSettings.html_zoom / 100
     }
 
     SettingsBridge {
@@ -1734,7 +1736,7 @@ ApplicationWindow {
                                                                                                          root.narrowPane
                                                                                                          === "folders")
             enabled: visible
-            SplitView.preferredWidth: Math.round(250 * Theme.paneScale)
+            SplitView.preferredWidth: Theme.folderPaneWidth(root.width)
             SplitView.minimumWidth: Math.round(160 * Theme.paneScale)
             folders: folderModel
             accounts: accountModel
@@ -1759,7 +1761,7 @@ ApplicationWindow {
                                                                                       ? root.currentUid < 0 :
                                                                                         root.narrowPane === "list")
             enabled: visible
-            SplitView.preferredWidth: Math.round(360 * Theme.paneScale)
+            SplitView.preferredWidth: Theme.messagePaneWidth(root.width)
             SplitView.fillWidth: root.combinedOpen
             SplitView.minimumWidth: Math.min(root.width, Math.round(240 * Theme.paneScale))
             combined: root.combinedOpen
@@ -1847,6 +1849,8 @@ ApplicationWindow {
             onBackRequested: root.closeReader()
             loadRemoteImages: appSettings.load_remote_images
             readerFont: appSettings.reader_font_size
+            plainZoom: appSettings.plain_zoom / 100
+            htmlBoost: appSettings.html_zoom / 100
             linkClickAction: appSettings.link_click_action
             backend: backend
             accountId: backend.current_account_id
@@ -2005,6 +2009,7 @@ ApplicationWindow {
         accounts: accountModel
         sendFormat: appSettings.compose_send_format
         readerFont: appSettings.reader_font_size
+        composeZoom: appSettings.compose_zoom / 100
         backend: backend
         collectContacts: appSettings.collect_sent_contacts
         onStatusMessage: text => root.statusText = text

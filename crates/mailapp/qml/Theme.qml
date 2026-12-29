@@ -41,6 +41,16 @@ QtObject {
     // Keep the original pane proportions through 150%, then make room for larger type.
     readonly property real paneScale: Math.max(1, uiScale / 1.5)
 
+    // Share spare three-pane width; keep most of it for the reading pane.
+    function folderPaneWidth(available: real): int {
+        const extra = Math.max(0, available - 1100 * paneScale);
+        return Math.round(Math.min(350 * paneScale, 250 * paneScale + extra * 0.08));
+    }
+    function messagePaneWidth(available: real): int {
+        const extra = Math.max(0, available - 1100 * paneScale);
+        return Math.round(Math.min(660 * paneScale, 360 * paneScale + extra * 0.20));
+    }
+
     // --- surfaces ---------------------------------------------------------
     readonly property color bg: dark ? "#16181d" : "#ffffff"
     readonly property color bgAlt: dark ? "#1b1e24" : "#f7f8fa"

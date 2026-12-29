@@ -32,6 +32,8 @@ Rectangle {
     property string hoveredLinkUrl: ""
     // Mail text size applies to plain text and the entire HTML body.
     property string readerFont: "normal"
+    property real plainZoom: 1
+    property real htmlBoost: 1
     // What a link click does: `examine` (default, safety dialog first) or
     // `browser` (open directly). Bound to the `link_click_action` setting
     // via Main.
@@ -81,8 +83,8 @@ Rectangle {
     // Fixed-width newsletters are loosened below this page width (0: the
     // mail has none); shown as sent, they keep their design.
     readonly property int fitBelow: root.isHtml && root.backend ? root.backend.reader_fit_below(root.shownHtml) : 0
-    readonly property real htmlZoom: Theme.uiScale * (root.backend ? root.backend.reader_text_scale(root.readerFont) :
-                                                                     1)
+    readonly property real htmlZoom: Theme.uiScale * root.htmlBoost * (root.backend ? root.backend.reader_text_scale(
+                                                                                          root.readerFont) : 1)
 
     readonly property bool fitLayout: !root.originalColors && root.fitBelow > 0 && bodyLoader.width > 0
                                       && bodyLoader.width / root.htmlZoom < root.fitBelow
@@ -489,9 +491,10 @@ Rectangle {
                 copyAllWhenUnselected: false
                 text: root.plainBody
                 color: Theme.text
-                font.pixelSize: root.readerFont === "small" ? Theme.fontSmall : root.readerFont === "large" ? Theme.fontMedium
-                                                                                                              + 3 : Theme.fontBase
-                                                                                                              + 1
+                readonly property int baseSize: root.readerFont === "small" ? Theme.fontSmall : root.readerFont
+                                                                              === "large" ? Theme.fontMedium + 3 :
+                                                                                            Theme.fontBase + 1
+                font.pixelSize: Math.round(baseSize * root.plainZoom)
 
                 PointHandler {
                     id: plainDragObserver

@@ -76,6 +76,7 @@ still to promote") points here instead of keeping its own list.
 | Reply-To notice sentence | `AnswerDraft.notice` (shown while To still holds `notice_addr`) |
 | What a picked contact inserts | `mailcore::store::contacts::recipient_entry`, as `entry` on every row of `contacts::contacts_json` (both adapters call it) |
 | Reader text size factor | `mailcore::store::settings::reader_text_scale` — Qt uses CSS zoom for the reader body and scales the editor base font; native uses WebView text zoom. |
+| Additional plain text, HTML and editor zoom | `mailcore::store::settings` owns the percentage choices, validation and defaults. Qt and Android apply them to their text widgets and web views without changing outgoing message formatting. |
 | Empty message list words | `mailcore::search::empty_list_text` |
 | Draft files re-attached on reopen | `mailcore::compose::stage_draft_files` (was a `mailapp` helper); native stages through `MailNative.draftFiles` after fetching `missing_files` |
 | Folder sidebar fold: visible rows, collapse rule, hidden-count aggregation | `mailcore::feed::{sidebar_rows, sidebar_rows_json}` (`SidebarRow {id, collapsible, expanded, unread, total}`, expanded ids in, feed order kept); Qt via `sidebar_rows_json` invokable, native via `MailNative.sidebarRowsJson`; `Sidebar.qml` and Kotlin `collapseFolders` deleted |

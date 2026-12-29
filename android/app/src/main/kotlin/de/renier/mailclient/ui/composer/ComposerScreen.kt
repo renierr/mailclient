@@ -159,6 +159,7 @@ fun ComposerScreen(
     // Reader text size, so the typed body matches the mail it answers
     // (the core's factor, like the reader's text zoom).
     var readerScale by remember { mutableStateOf(1f) }
+    var composeZoom by remember { mutableStateOf(1f) }
     // The phone's own contact list, merged into the suggestions when on
     // (READ_CONTACTS); off, the mail-collected contacts answer alone.
     var suggestPhone by remember { mutableStateOf(false) }
@@ -190,13 +191,14 @@ fun ComposerScreen(
             MailNative.editorDocument(c[0], c[1], c[2], c[3], c[4], EDITOR_FONT_PX, "Write your message", editorBody)
         }
     }
-    val textZoom = (100 * readerScale * LocalConfiguration.current.fontScale).toInt()
+    val textZoom = (100 * readerScale * LocalConfiguration.current.fontScale * composeZoom).toInt()
 
     LaunchedEffect(Unit) {
         val o = withContext(Dispatchers.IO) { runCatching { JSONObject(MailNative.settingsJson()) }.getOrNull() }
         if (o != null) {
             sendFormat = o.optString("compose_send_format", DEFAULT_SEND_FORMAT).ifEmpty { DEFAULT_SEND_FORMAT }
             readerScale = runCatching { MailNative.readerTextScale(o.optString("reader_font_size")) }.getOrDefault(1f)
+            composeZoom = o.optInt("compose_zoom", 100) / 100f
             suggestContacts = o.optBoolean("collect_sent_contacts", true)
             suggestPhone = o.optBoolean("suggest_phone_contacts", false)
         }
@@ -673,7 +675,10 @@ fun ComposerScreen(
                             }
                         },
                         placeholder = { Text("HTML source…") },
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * composeZoom,
+                        ),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                         minLines = 10,
                         modifier = Modifier.fillMaxWidth().padding(16.dp),

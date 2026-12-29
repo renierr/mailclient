@@ -1241,7 +1241,7 @@ Rectangle {
                             id: avatar
                             anchors.top: parent.top
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.topMargin: 2
+                            anchors.topMargin: Math.max(0, textCell.y) + 2
                             visible: !root.selectionMode
                             implicitWidth: Math.round(26 * Theme.uiScale)
                             implicitHeight: Math.round(26 * Theme.uiScale)
@@ -1250,7 +1250,7 @@ Rectangle {
                         Rectangle {
                             anchors.top: parent.top
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.topMargin: 4
+                            anchors.topMargin: Math.max(0, textCell.y) + 4
                             visible: root.selectionMode
                             width: Theme.checkSize
                             height: Theme.checkSize
@@ -1309,9 +1309,8 @@ Rectangle {
                     Column {
                         id: textCell
                         width: parent.width - checkCell.width - Theme.xs * 3
-                        anchors.top: parent.top
-                        anchors.topMargin: 1
-                        spacing: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Math.max(2, Math.round(1.5 * Theme.uiScale))
 
                         Row {
                             id: fromRow
@@ -1349,7 +1348,8 @@ Rectangle {
                                 text: row.model.date
                                 color: Theme.textMuted
                                 font.pixelSize: Theme.fontTiny
-                                width: Math.round(58 * Theme.uiScale)
+                                width: Math.min(implicitWidth, parent.width * 0.45)
+                                elide: Text.ElideRight
                                 horizontalAlignment: Text.AlignRight
                             }
                         }
@@ -1360,6 +1360,7 @@ Rectangle {
                             spacing: Theme.xs
                             Label {
                                 text: row.model.subject
+                                anchors.verticalCenter: parent.verticalCenter
                                 // Full text colour like the sender line (and
                                 // the Flutter row): unread reads bold, not dim.
                                 color: Theme.text

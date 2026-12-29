@@ -65,6 +65,9 @@ pub fn settings_json() -> anyhow::Result<String> {
     out[s::MAX_INLINE_IMAGE_MB] = s::get_max_inline_image_mb(db).into();
     out[s::MAX_ATTACHMENT_MB] = s::get_max_attachment_mb(db).into();
     out[s::THEME_MODE] = s::get_theme_mode(db).into();
+    for key in [s::PLAIN_ZOOM, s::HTML_ZOOM, s::COMPOSE_ZOOM] {
+        out[key] = s::get_mail_zoom(db, key).into();
+    }
     Ok(out.to_string())
 }
 

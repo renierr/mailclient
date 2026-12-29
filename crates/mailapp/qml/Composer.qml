@@ -106,6 +106,7 @@ Dialog {
     // Reader text size (`reader_font_size` setting via Main): the composer
     // body follows it like the reader, so typed text matches what was read.
     property string readerFont: "normal"
+    property real composeZoom: 1
     property var backend
     property bool collectContacts: true
     property bool sourceMode: false
@@ -896,6 +897,7 @@ Dialog {
                 visible: !root.sourceMode
                 backend: root.backend
                 readerFont: root.readerFont
+                composeZoom: root.composeZoom
                 onContentChanged: {
                     root.dirty = true;
                     formatNoteTimer.restart();
@@ -919,7 +921,7 @@ Dialog {
                     wrapMode: TextArea.Wrap
                     textFormat: TextArea.PlainText
                     font.family: "monospace"
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Math.round(Theme.fontSmall * root.composeZoom)
                     color: Theme.text
                     placeholderTextColor: Theme.textMuted
                     selectByMouse: true

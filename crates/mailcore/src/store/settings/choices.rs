@@ -64,6 +64,9 @@ const TABLE: &[(&str, Kind, &[&str])] = &[
     (SWIPE_LEFT_ACTION, Kind::Text, SWIPE_ACTIONS),
     (SWIPE_RIGHT_ACTION, Kind::Text, SWIPE_ACTIONS),
     (READER_FONT_SIZE, Kind::Text, &["small", "normal", "large"]),
+    (PLAIN_ZOOM, Kind::Int, MAIL_ZOOM_STEPS),
+    (HTML_ZOOM, Kind::Int, MAIL_ZOOM_STEPS),
+    (COMPOSE_ZOOM, Kind::Int, MAIL_ZOOM_STEPS),
     (LINK_CLICK_ACTION, Kind::Text, &["examine", "browser"]),
     (START_VIEW, Kind::Text, &["folders", "inbox"]),
     (
@@ -165,6 +168,9 @@ mod tests {
                 LIST_DENSITY => normalize_density(raw).into(),
                 SWIPE_LEFT_ACTION | SWIPE_RIGHT_ACTION => normalize_swipe_action(raw).into(),
                 READER_FONT_SIZE => normalize_reader_font(raw).into(),
+                PLAIN_ZOOM | HTML_ZOOM | COMPOSE_ZOOM => {
+                    normalize_mail_zoom(raw.parse().unwrap()).to_string()
+                }
                 LINK_CLICK_ACTION => normalize_link_click(raw).into(),
                 START_VIEW => normalize_start_view(raw).into(),
                 THEME_MODE => normalize_theme_mode(raw).into(),

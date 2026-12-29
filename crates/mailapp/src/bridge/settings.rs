@@ -3,6 +3,7 @@ use std::pin::Pin;
 use cxx_qt_lib::QString;
 
 use mailcore::store::account_settings;
+use mailcore::store::settings;
 
 use crate::bridge::qobject;
 use crate::bridge::qstring;
@@ -123,6 +124,12 @@ impl qobject::SettingsBridge {
             ));
             self.as_mut()
                 .set_reader_font_size(qstring(&mailcore::store::settings::get_reader_font(db)));
+            self.as_mut()
+                .set_plain_zoom(settings::get_mail_zoom(db, settings::PLAIN_ZOOM));
+            self.as_mut()
+                .set_html_zoom(settings::get_mail_zoom(db, settings::HTML_ZOOM));
+            self.as_mut()
+                .set_compose_zoom(settings::get_mail_zoom(db, settings::COMPOSE_ZOOM));
             self.as_mut()
                 .set_link_click_action(qstring(&mailcore::store::settings::get_link_click(db)));
             self.as_mut()
@@ -341,6 +348,15 @@ impl qobject::SettingsBridge {
                 db,
                 mailcore::store::settings::READER_FONT_SIZE,
                 &reader_font,
+            ),
+        );
+        note(
+            "mail body zoom",
+            settings::set_mail_zooms(
+                db,
+                *self.plain_zoom(),
+                *self.html_zoom(),
+                *self.compose_zoom(),
             ),
         );
         note(

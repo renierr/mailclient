@@ -18,6 +18,7 @@ import de.renier.mailclient.MailNative
 import de.renier.mailclient.ui.lock.LockCover
 import de.renier.mailclient.ui.shell.MailShell
 import de.renier.mailclient.ui.state.MailState
+import de.renier.mailclient.ui.state.ReaderPrefs
 import de.renier.mailclient.ui.theme.MailTheme
 
 // Root: theme around the shell, an optional overlay page (the standalone
@@ -29,7 +30,7 @@ import de.renier.mailclient.ui.theme.MailTheme
 fun MailApp(
     openPayload: String?,
     onConsumeOpen: () -> Unit,
-    overlay: (@Composable (dark: Boolean) -> Unit)? = null,
+    overlay: (@Composable (dark: Boolean, prefs: ReaderPrefs) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -56,7 +57,7 @@ fun MailApp(
             ) {
                 MailShell(state = state, openPayload = openPayload, onConsumeOpen = onConsumeOpen)
             }
-            overlay?.invoke(dark)
+            overlay?.invoke(dark, state.readerPrefs)
             LockCover()
         }
     }

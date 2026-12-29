@@ -17,8 +17,10 @@ AppDialog {
 
     property var backend
     property string readerFont: "normal"
-    readonly property real htmlZoom: Theme.uiScale * (root.backend ? root.backend.reader_text_scale(root.readerFont) :
-                                                                     1)
+    property real plainZoom: 1
+    property real htmlBoost: 1
+    readonly property real htmlZoom: Theme.uiScale * root.htmlBoost * (root.backend ? root.backend.reader_text_scale(
+                                                                                          root.readerFont) : 1)
 
     property string emlPath: ""
     property var message
@@ -259,8 +261,10 @@ AppDialog {
                     topPadding: Theme.lg
                     bottomPadding: Theme.lg
                     copyAllWhenUnselected: false
-                    font.pixelSize: root.readerFont === "small" ? Theme.fontSmall : root.readerFont === "large" ? Theme.fontMedium :
-                                                                                                                  Theme.fontBase
+                    readonly property int baseSize: root.readerFont === "small" ? Theme.fontSmall : root.readerFont
+                                                                                  === "large" ? Theme.fontMedium :
+                                                                                                Theme.fontBase
+                    font.pixelSize: Math.round(baseSize * root.plainZoom)
                     text: root.message && !root.isHtml ? root.message.body_text || "" : ""
                 }
             }

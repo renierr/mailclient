@@ -933,6 +933,9 @@ pub mod qobject {
         #[qproperty(QString, swipe_left_action)]
         #[qproperty(QString, swipe_right_action)]
         #[qproperty(QString, reader_font_size)]
+        #[qproperty(i32, plain_zoom)]
+        #[qproperty(i32, html_zoom)]
+        #[qproperty(i32, compose_zoom)]
         #[qproperty(QString, link_click_action)]
         #[qproperty(QString, start_view)]
         #[qproperty(i32, sync_interval_minutes)]
@@ -1346,6 +1349,9 @@ pub struct SettingsBridgeRust {
     swipe_left_action: QString,
     swipe_right_action: QString,
     reader_font_size: QString,
+    plain_zoom: i32,
+    html_zoom: i32,
+    compose_zoom: i32,
     link_click_action: QString,
     start_view: QString,
     sync_interval_minutes: i32,
@@ -1379,6 +1385,9 @@ impl Default for SettingsBridgeRust {
             swipe_left_action: qstring("none"),
             swipe_right_action: qstring("none"),
             reader_font_size: qstring("normal"),
+            plain_zoom: 100,
+            html_zoom: 100,
+            compose_zoom: 100,
             link_click_action: qstring("examine"),
             start_view: qstring("folders"),
             sync_interval_minutes: 0,

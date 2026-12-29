@@ -331,6 +331,8 @@ private fun MailboxSection(d: SettingsDraft) {
 
 @Composable
 private fun ReadingSection(d: SettingsDraft) {
+    Offered(d, "Plain text zoom", "plain_zoom")
+    Offered(d, "HTML zoom", "html_zoom", help = "These adjust the message body only. 100% keeps the sizes set under Interface.")
     SettingSwitch("Automatically mark messages as read", d.flag("auto_mark_read"), { d.setFlag("auto_mark_read", it) })
     Offered(d, "Mark as read", "mark_read_delay_secs", enabled = d.flag("auto_mark_read"))
     SettingSwitch("Load remote images (not recommended)", d.flag("load_remote_images"), { d.setFlag("load_remote_images", it) })
@@ -339,6 +341,7 @@ private fun ReadingSection(d: SettingsDraft) {
 
 @Composable
 private fun ComposingSection(d: SettingsDraft) {
+    Offered(d, "Editor zoom", "compose_zoom", help = "Changes the editor view only. Recipients see the original formatting.")
     Offered(d, "Send mail as", "compose_send_format")
     SettingSwitch(
         "Always include a plain-text version alongside HTML",

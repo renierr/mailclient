@@ -379,7 +379,7 @@ the open Qt ↔ native differences are listed at the end.
 
 | Feature | Qt | Flutter | Native | Notes |
 |---|---|---|---|---|
-| 3-pane / responsive / 1-pane | ✅ | ✅ | ✅ | Flutter and native: <700 one pane, <1100 folders + list (reader takes the list's place), else three, divided by text/UI scale; Qt switches at 720/1100 window px. Three panes add the sidebar toggle |
+| 3-pane / responsive / 1-pane | ✅ | ✅ | ✅ | Flutter and native: <700 one pane, <1100 folders + list (reader takes the list's place), else three, divided by text/UI scale; Qt scales its 720/1100 thresholds above 150% zoom and shares extra width across all three panes, capping folders and list. Three panes add the sidebar toggle |
 | Resizable panes (drag dividers) | ✅ SplitView | ✅ `PaneDivider` | ✅ `PaneDivider` | Touch dividers keep a 24dp hit area; widths are not remembered across launches anywhere |
 | Compose, Sync, search field, tools | ✅ | ✅ | ✅ | Narrow Flutter and native collapse the tools into an overflow menu |
 | Folder-scoped search toggle | ✅ | ✅ | ✅ | Native: tools-menu checkbox |
@@ -438,6 +438,7 @@ the open Qt ↔ native differences are listed at the end.
 | Contact card (vCard) | ✅ | — | ✅ | `.vcf` attachments as a card (name + badge, title/org, e-mails, phones, address, URL; Open in Contacts / Save .vcf). Small `.vcf` bytes are kept at sync; an older uncached one shows a Download. Flutter is retired |
 | Remote-image block + show-once | ✅ | ✅ | ✅ | |
 | Original/darkened colours, zoom | ✅ | ✅ | ✅ | Qt applies interface and reader zoom to the whole HTML body, including fixed-size text and standalone .eml files, preserving the header spacer. Native uses WebView text zoom with pinch zoom on top. |
+| Separate plain text, HTML and editor zoom | ✅ | — | ✅ | Reading and Composing offer 75–200% adjustments on top of existing sizes. At 100% the original size is preserved. Editor zoom only affects the local view. |
 | Fullscreen reader | ✅ | ✅ | ✅ | Toggle in the reader bar; hides the shell bars and the other panes, back leaves it first. Native also hides the Android system bars (swipe shows them briefly), so it gains room on a phone too |
 | Reply / Reply-all / Forward | ✅ | ✅ | ✅ | Recipients, subject, quote and signature from `mailcore::compose::answer` everywhere |
 | Forward keeps the attachments | ✅ | ❌ | ✅ | `mailcore::compose::forward` downloads files not cached yet, stages them for the composer and names any that could not be fetched. Flutter is retired |

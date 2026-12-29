@@ -51,6 +51,7 @@ import de.renier.mailclient.R
 import de.renier.mailclient.ui.common.CreateTypedDocument
 import de.renier.mailclient.ui.common.copyToClipboard
 import de.renier.mailclient.ui.common.writeBytes
+import de.renier.mailclient.ui.state.ReaderPrefs
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,7 +64,7 @@ import org.json.JSONObject
  * Shown as a full page over the shell; system back closes it.
  */
 @Composable
-fun EmlViewerScreen(uri: Uri, dark: Boolean, onClose: () -> Unit) {
+fun EmlViewerScreen(uri: Uri, dark: Boolean, prefs: ReaderPrefs, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var raw by remember(uri) { mutableStateOf<ByteArray?>(null) }
@@ -174,7 +175,7 @@ fun EmlViewerScreen(uri: Uri, dark: Boolean, onClose: () -> Unit) {
                             html = m.optString("body_html"),
                             page = page,
                             allowRemote = allowRemote,
-                            textZoom = 100,
+                            textZoom = (100 * prefs.htmlZoom).toInt(),
                             fitWidths = true,
                             fitBelow = fitBelow,
                             onTapUrl = { url -> if (linkSafe(url)) linkDialogUrl = url },
@@ -194,6 +195,7 @@ fun EmlViewerScreen(uri: Uri, dark: Boolean, onClose: () -> Unit) {
                             SelectionContainer {
                                 Text(
                                     m.optString("body_text"),
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * prefs.plainZoom,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.fillMaxWidth(),
                                 )

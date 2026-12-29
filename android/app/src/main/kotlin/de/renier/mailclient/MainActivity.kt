@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 // Over the still-composed shell (drafts and panes survive),
                 // under the lock cover.
                 overlay = standaloneEml?.let { uri ->
-                    { dark -> EmlViewerScreen(uri = uri, dark = dark, onClose = { emlUri = null }) }
+                    { dark, prefs -> EmlViewerScreen(uri = uri, dark = dark, prefs = prefs, onClose = { emlUri = null }) }
                 },
             )
         }

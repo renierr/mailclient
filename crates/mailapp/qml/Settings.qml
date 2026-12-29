@@ -43,6 +43,9 @@ AppDialog {
     property string localSwipeLeft
     property string localSwipeRight
     property string localReaderFont
+    property int localPlainZoom: 100
+    property int localHtmlZoom: 100
+    property int localComposeZoom: 100
     property string localLinkClick
     property string localStartView
     property real localUiScale: 1.0
@@ -275,6 +278,10 @@ AppDialog {
         switch (key) {
         case "ui_scale":
             return qsTr("%1%").arg(Math.round(v * 100));
+        case "plain_zoom":
+        case "html_zoom":
+        case "compose_zoom":
+            return qsTr("%1%").arg(v);
         case "theme_mode":
             return v === "light" ? qsTr("Light") : (v === "dark" ? qsTr("Dark") : qsTr("Follow system"));
         case "reader_font_size":
@@ -472,6 +479,9 @@ AppDialog {
         root.localSwipeLeft = settingsBridge.swipe_left_action;
         root.localSwipeRight = settingsBridge.swipe_right_action;
         root.localReaderFont = settingsBridge.reader_font_size;
+        root.localPlainZoom = settingsBridge.plain_zoom;
+        root.localHtmlZoom = settingsBridge.html_zoom;
+        root.localComposeZoom = settingsBridge.compose_zoom;
         root.localLinkClick = settingsBridge.link_click_action;
         root.localStartView = settingsBridge.start_view;
         root.localUiScale = settingsBridge.ui_scale;
@@ -816,6 +826,20 @@ AppDialog {
                         text: qsTr("READING MAIL")
                     }
 
+                    ChoiceRow {
+                        caption: qsTr("Plain text zoom")
+                        model: root.choiceLabels("plain_zoom")
+                        currentIndex: root.choiceIndex("plain_zoom", root.localPlainZoom)
+                        onChosen: index => root.localPlainZoom = root.choiceValue("plain_zoom", index)
+                    }
+                    ChoiceRow {
+                        caption: qsTr("HTML zoom")
+                        model: root.choiceLabels("html_zoom")
+                        currentIndex: root.choiceIndex("html_zoom", root.localHtmlZoom)
+                        help: qsTr("These adjust the message body only. 100% keeps the sizes set under Interface.")
+                        onChosen: index => root.localHtmlZoom = root.choiceValue("html_zoom", index)
+                    }
+
                     AppCheckBox {
                         Layout.fillWidth: true
                         checked: root.localAutoMark
@@ -874,6 +898,13 @@ AppDialog {
 
                     SectionCaption {
                         text: qsTr("COMPOSING MAIL")
+                    }
+                    ChoiceRow {
+                        caption: qsTr("Editor zoom")
+                        model: root.choiceLabels("compose_zoom")
+                        currentIndex: root.choiceIndex("compose_zoom", root.localComposeZoom)
+                        help: qsTr("Changes the editor view only. Recipients see the original formatting.")
+                        onChosen: index => root.localComposeZoom = root.choiceValue("compose_zoom", index)
                     }
 
                     ChoiceRow {
@@ -1509,6 +1540,9 @@ AppDialog {
         settingsBridge.swipe_left_action = root.localSwipeLeft;
         settingsBridge.swipe_right_action = root.localSwipeRight;
         settingsBridge.reader_font_size = root.localReaderFont;
+        settingsBridge.plain_zoom = root.localPlainZoom;
+        settingsBridge.html_zoom = root.localHtmlZoom;
+        settingsBridge.compose_zoom = root.localComposeZoom;
         settingsBridge.link_click_action = root.localLinkClick;
         settingsBridge.start_view = root.localStartView;
         settingsBridge.ui_scale = root.localUiScale;

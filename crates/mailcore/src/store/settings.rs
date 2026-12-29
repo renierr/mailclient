@@ -59,6 +59,13 @@ pub const SWIPE_RIGHT_ACTION: &str = "swipe_right_action";
 /// Plain-text reader size: `small` | `normal` (default) | `large`.
 /// Unknown/empty values fall back to `normal`.
 pub const READER_FONT_SIZE: &str = "reader_font_size";
+/// Display-only percentages on top of the inherited mail text size.
+pub const PLAIN_ZOOM: &str = "plain_zoom";
+pub const HTML_ZOOM: &str = "html_zoom";
+pub const COMPOSE_ZOOM: &str = "compose_zoom";
+const MAIL_ZOOM_STEPS: &[&str] = &[
+    "75", "85", "90", "100", "110", "115", "125", "135", "150", "175", "200",
+];
 /// Clicking a link in HTML mail: `examine` (default, safety dialog first)
 /// | `browser` (open directly). Unknown/empty values fall back to `examine`.
 pub const LINK_CLICK_ACTION: &str = "link_click_action";
@@ -170,6 +177,7 @@ pub fn defaults(key: &str) -> Option<&'static str> {
         SWIPE_LEFT_ACTION => Some("none"),
         SWIPE_RIGHT_ACTION => Some("none"),
         READER_FONT_SIZE => Some("normal"),
+        PLAIN_ZOOM | HTML_ZOOM | COMPOSE_ZOOM => Some("100"),
         LINK_CLICK_ACTION => Some("examine"),
         START_VIEW => Some("folders"),
         SYNC_INTERVAL_MINUTES => Some("0"),
@@ -544,6 +552,33 @@ pub fn get_reader_font(db: &Db) -> String {
     }
 }
 
+fn normalize_mail_zoom(raw: i64) -> i64 {
+    if MAIL_ZOOM_STEPS.contains(&raw.to_string().as_str()) {
+        raw
+    } else {
+        100
+    }
+}
+
+pub fn get_mail_zoom(db: &Db, key: &str) -> i32 {
+    get_number(db, key, normalize_mail_zoom) as i32
+}
+
+pub fn set_mail_zooms(db: &Db, plain: i32, html: i32, compose: i32) -> Result<()> {
+    let values = [
+        (PLAIN_ZOOM, plain),
+        (HTML_ZOOM, html),
+        (COMPOSE_ZOOM, compose),
+    ]
+    .map(|(key, value)| {
+        (
+            key.to_string(),
+            normalize_mail_zoom(value.into()).to_string(),
+        )
+    });
+    set_many(db, &values)
+}
+
 /// Validated link-click action: `examine` | `browser`.
 #[must_use]
 pub fn normalize_link_click(raw: &str) -> &'static str {
@@ -904,6 +939,19 @@ mod tests {
         assert_eq!(get_theme_mode(&db), "dark");
         set(&db, THEME_MODE, "weird").unwrap();
         assert_eq!(get_theme_mode(&db), "system");
+    }
+
+    #[test]
+    fn body_zooms_are_independent_of_each_other_and_interface_size() {
+        let db = Db::open_in_memory().unwrap();
+        set_desktop_ui_scale(&db, 1.9).unwrap();
+        let read = || [PLAIN_ZOOM, HTML_ZOOM, COMPOSE_ZOOM].map(|key| get_mail_zoom(&db, key));
+        assert_eq!(read(), [100; 3]);
+        set_mail_zooms(&db, 110, 135, 90).unwrap();
+        assert_eq!(read(), [110, 135, 90]);
+        set(&db, HTML_ZOOM, "999").unwrap();
+        assert_eq!(read(), [110, 100, 90]);
+        assert_eq!(get_desktop_ui_scale(&db), 1.9);
     }
 
     #[test]

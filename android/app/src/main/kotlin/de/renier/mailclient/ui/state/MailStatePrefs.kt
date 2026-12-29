@@ -23,6 +23,8 @@ fun MailState.loadReaderPrefs() = io {
         confirmDelete = o.optBoolean("confirm_delete", true),
         linkClickAction = o.optString("link_click_action", "examine"),
         scale = runCatching { MailNative.readerTextScale(o.optString("reader_font_size")) }.getOrDefault(1f),
+        plainZoom = o.optInt("plain_zoom", 100) / 100f,
+        htmlZoom = o.optInt("html_zoom", 100) / 100f,
     )
     withContext(Dispatchers.Main) {
         readerPrefs = prefs

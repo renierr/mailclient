@@ -84,5 +84,18 @@ Item {
             verify(css.includes("body{zoom:2.5}"));
             verify(css.includes("#mc-top{zoom:0.4}"));
         }
+
+        function test_wide_panes_share_spare_width() {
+            Theme.uiScale = 1;
+            compare(Theme.folderPaneWidth(1100), 250);
+            compare(Theme.messagePaneWidth(1100), 360);
+            Theme.uiScale = 1.9;
+            compare(Theme.folderPaneWidth(1300), 317);
+            compare(Theme.messagePaneWidth(1300), 456);
+            compare(Theme.folderPaneWidth(3440), 443);
+            compare(Theme.messagePaneWidth(3440), 836);
+            compare(Theme.folderPaneWidth(6000), 443);
+            compare(Theme.messagePaneWidth(6000), 836);
+        }
     }
 }
