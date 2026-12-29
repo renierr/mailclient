@@ -23,6 +23,7 @@ QtObject {
     readonly property string arrowBack: "\ue5c4"
     readonly property string attachFile: "\ue226"
     readonly property string block: "\ue14b"
+    readonly property string build: "\ue869"
     readonly property string checkBox: "\ue834"
     readonly property string checkBoxBlank: "\ue835"
     readonly property string chevronRight: "\ue5cc"

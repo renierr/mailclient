@@ -1521,10 +1521,31 @@ ApplicationWindow {
             }
 
             AppButton {
+                id: composeButton
                 visible: !root.compactToolbar
-                text: qsTr("✎  Compose")
+                text: qsTr("Compose")
                 intent: "primary"
                 enabled: backend.account_count > 0
+                horizontalPadding: Theme.lg
+                verticalPadding: 0
+                contentItem: RowLayout {
+                    spacing: Theme.sm
+                    Text {
+                        text: Icons.edit
+                        font.family: Icons.fontFamily
+                        font.pixelSize: Theme.fontBase
+                        color: composeButton.enabled ? Theme.accentText : Theme.textMuted
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    Text {
+                        text: composeButton.text
+                        font: composeButton.font
+                        color: composeButton.enabled ? Theme.accentText : Theme.textMuted
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
+                    }
+                }
                 onClicked: composer.openBlank()
             }
             IconButton {

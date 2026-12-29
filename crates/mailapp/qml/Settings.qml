@@ -563,40 +563,40 @@ AppDialog {
             Accessible.role: Accessible.PageTabList
             Accessible.name: qsTr("Settings sections")
             ScrollWheel {}
-            model: ListModel {
-                ListElement {
-                    icon: "Aa"
+            model: [
+                {
+                    icon: Icons.settings,
                     label: qsTr("Interface")
-                }
-                ListElement {
-                    icon: "📥"
+                },
+                {
+                    icon: Icons.inbox,
                     label: qsTr("Mailbox")
-                }
-                ListElement {
-                    icon: "📖"
+                },
+                {
+                    icon: Icons.drafts,
                     label: qsTr("Reading")
-                }
-                ListElement {
-                    icon: "✏️"
+                },
+                {
+                    icon: Icons.edit,
                     label: qsTr("Composing")
-                }
-                ListElement {
-                    icon: "☁️"
+                },
+                {
+                    icon: Icons.sync,
                     label: qsTr("Accounts & sync")
-                }
-                ListElement {
-                    icon: "Db"
+                },
+                {
+                    icon: Icons.build,
                     label: qsTr("Maintenance")
-                }
-                ListElement {
-                    icon: "ℹ️"
+                },
+                {
+                    icon: Icons.info,
                     label: qsTr("About")
                 }
-            }
+            ]
             delegate: Item {
                 id: navItem
-                required property string icon
-                required property string label
+                required property var modelData
+                readonly property string label: modelData.label
                 required property int index
                 width: nav.width
                 height: Math.round(38 * Theme.uiScale)
@@ -624,15 +624,20 @@ AppDialog {
                     anchors.fill: parent
                     anchors.leftMargin: root.compactNav ? Theme.xs : Theme.md
                     anchors.rightMargin: root.compactNav ? Theme.xs : Theme.sm
-                    spacing: Theme.sm
+                    spacing: Math.round(6 * Theme.uiScale)
                     Label {
                         Layout.fillWidth: root.compactNav
+                        Layout.preferredWidth: Theme.pillHeight
                         horizontalAlignment: Text.AlignHCenter
-                        text: navItem.icon
+                        text: navItem.modelData.icon
+                        font.family: Icons.fontFamily
+                        font.pixelSize: Theme.pillHeight
+                        color: nav.currentIndex === navItem.index ? Theme.accent : Theme.textMuted
                     }
                     Label {
                         visible: !root.compactNav
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: navItem.label
                         color: nav.currentIndex === navItem.index ? Theme.text : Theme.textMuted
                         font.pixelSize: Theme.fontBase
